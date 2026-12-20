@@ -232,7 +232,7 @@ request  = { system?: string, messages: Array<{role:'user'|'assistant', content:
 ## 测试与演示
 
 ```bash
-npm test                   # node --test tests/，无需安装依赖
+npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 

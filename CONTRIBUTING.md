@@ -14,7 +14,7 @@ Thanks for considering a contribution. This is a small, deliberately low-tech pr
 
 ```bash
 node --version          # 22 or later
-npm test                # node --test tests/ — no npm install needed
+npm test                # node --test — no npm install needed
 node src/server.mjs     # http://127.0.0.1:4317
 node scripts/demo.mjs   # regenerate examples/sample-report.md
 ```
