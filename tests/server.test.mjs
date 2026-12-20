@@ -424,3 +424,40 @@ test('provider connectivity test works and rejects missing config', async (t) =>
   assert.equal(bad.data.error.code, 'VALIDATION_ERROR');
   assert.ok(!ok.text.includes('sk-oops-1234567890'));
 });
+
+test('connectivity test accepts a reasoning-only finish_reason=length response as connected', async (t) => {
+  const reasoningServer = http.createServer(async (req, res) => {
+    for await (const _chunk of req) {
+      /* drain */
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: { role: 'assistant', content: '', reasoning_content: '正在推理，但探测额度用完了……' },
+            finish_reason: 'length',
+          },
+        ],
+        usage: { prompt_tokens: 18, completion_tokens: 256 },
+      }),
+    );
+  });
+  await new Promise((resolve) => reasoningServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => reasoningServer.close(resolve)));
+  const reasoningBase = `http://127.0.0.1:${reasoningServer.address().port}/v1`;
+
+  const { base } = await startApp(t);
+  const result = await api(base, '/api/test-provider', {
+    method: 'POST',
+    body: {
+      provider: { kind: 'openai', baseUrl: reasoningBase, model: 'deepseek-flash', apiKey: 'sk-test-key' },
+    },
+  });
+  assert.equal(result.response.status, 200, result.text);
+  assert.equal(result.data.ok, true);
+  assert.equal(result.data.reply, '');
+  assert.equal(result.data.finishReason, 'length');
+  assert.ok(result.data.reasoningChars > 0);
+  assert.equal(typeof result.data.latencyMs, 'number');
+});

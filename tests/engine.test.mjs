@@ -185,6 +185,70 @@ test('advanceSession leaves the stored session untouched when a provider call fa
   assert.equal(JSON.stringify(session), before);
 });
 
+test('reasoning model empty length response is retried with a larger output budget', async () => {
+  let session = createSession(
+    baseInput({
+      examiner: { kind: 'openai', baseUrl: 'https://api.example.test/v1', model: 'deepseek-flash' },
+      subject: { kind: 'human', label: '测试者', consent: true },
+    }),
+  );
+  session = await advanceSession(session, {});
+  session = replySession(session, { text: '我记得小时候总在观察别人的表情。' });
+  const budgets = [];
+  let call = 0;
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    budgets.push(body.max_tokens);
+    const first = call === 0;
+    call += 1;
+    const message = first
+      ? { role: 'assistant', content: '', reasoning_content: '先想一想怎么共情……' }
+      : { role: 'assistant', content: '谢谢你愿意分享。我们继续。' };
+    return new Response(
+      JSON.stringify({
+        choices: [{ message, finish_reason: first ? 'length' : 'stop' }],
+        usage: { completion_tokens: first ? 768 : 20 },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
+  session = await advanceSession(session, {}, { fetchImpl: fakeFetch });
+  assert.deepEqual(budgets, [768, 1536]);
+  const last = session.messages.at(-1);
+  assert.equal(last.role, 'examiner');
+  assert.match(last.content, /谢谢你愿意分享/);
+  assert.match(last.content, /接下来我想问/);
+  assert.equal(last.meta.index, 1);
+});
+
+test('persistent empty length responses end in UPSTREAM_EMPTY after three budgets', async () => {
+  let session = createSession(
+    baseInput({
+      examiner: { kind: 'openai', baseUrl: 'https://api.example.test/v1', model: 'deepseek-flash' },
+      subject: { kind: 'human', label: '测试者', consent: true },
+    }),
+  );
+  session = await advanceSession(session, {});
+  session = replySession(session, { text: '一个回答。' });
+  const budgets = [];
+  const fakeFetch = async (url, init) => {
+    budgets.push(JSON.parse(init.body).max_tokens);
+    return new Response(
+      JSON.stringify({
+        choices: [
+          { message: { role: 'assistant', content: '', reasoning_content: '想……' }, finish_reason: 'length' },
+        ],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  };
+  await assert.rejects(
+    () => advanceSession(session, {}, { fetchImpl: fakeFetch }),
+    (error) => error.code === 'UPSTREAM_EMPTY' && error.status === 502 && /finish_reason: length/.test(error.message),
+  );
+  assert.deepEqual(budgets, [768, 1536, 3072]);
+});
+
 test('abortSession ends an active session without a report', () => {
   const aborted = abortSession(createDemoSession());
   assert.equal(aborted.status, 'aborted');

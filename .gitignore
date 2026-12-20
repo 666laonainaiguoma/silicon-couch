@@ -1,4 +1,10 @@
 node_modules/
+release/
+.npm-cache/
+.cache-*/
+.cache-appdata/
+.tmp-electron/
+.tmp-*/
 .env
 .env.*
 !.env.example

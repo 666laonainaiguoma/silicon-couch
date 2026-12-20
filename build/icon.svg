@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24251e"/>
+      <stop offset="1" stop-color="#141510"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ed7f58"/>
+      <stop offset="1" stop-color="#cf5631"/>
+    </linearGradient>
+    <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c64928"/>
+      <stop offset="1" stop-color="#a5351b"/>
+    </linearGradient>
+    <linearGradient id="blob" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff9e9"/>
+      <stop offset="1" stop-color="#eadfc5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0" stop-color="#d4552b" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#d4552b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="118" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="108" fill="none" stroke="#f1eadc" stroke-opacity=".09" stroke-width="2"/>
+  <circle cx="256" cy="252" r="178" fill="url(#glow)"/>
+  <circle cx="411" cy="105" r="10" fill="#d3a13e"/>
+  <circle cx="77" cy="137" r="6" fill="#d4552b"/>
+  <path d="M423 172h18M432 163v18" stroke="#d3a13e" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- little visitor behind the sofa -->
+  <g>
+    <path d="M256 124l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="#d3a13e"/>
+    <ellipse cx="256" cy="373" rx="146" ry="15" fill="#000" opacity=".3"/>
+    <!-- couch back -->
+    <rect x="104" y="162" width="304" height="196" rx="92" fill="url(#back)"/>
+    <!-- visitor -->
+    <path d="M199 303c-5-67 6-127 57-127s62 60 57 127c-2 14-21 20-57 20s-55-6-57-20z" fill="url(#blob)"/>
+    <path d="M231 225c5-6 12-6 17 0M263 225c5-6 12-6 17 0" fill="none" stroke="#1d1e19" stroke-width="7" stroke-linecap="round"/>
+    <path d="M243 252c8 7 18 7 26 0" fill="none" stroke="#1d1e19" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="220" cy="250" r="12" fill="#d4552b" opacity=".35"/>
+    <circle cx="294" cy="250" r="12" fill="#d4552b" opacity=".35"/>
+    <!-- seat -->
+    <rect x="79" y="280" width="354" height="105" rx="46" fill="url(#seat)"/>
+    <path d="M110 308h292" stroke="#ed8d68" stroke-width="5" stroke-linecap="round" opacity=".48"/>
+    <!-- arms -->
+    <rect x="65" y="249" width="102" height="139" rx="48" fill="#e36d45"/>
+    <rect x="345" y="249" width="102" height="139" rx="48" fill="#e36d45"/>
+    <path d="M103 271c-8 30-6 70 2 95M409 271c8 30 6 70-2 95" fill="none" stroke="#f5a487" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+    <!-- feet -->
+    <path d="M142 378l-8 19M370 378l8 19" stroke="#7a4b32" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</svg>

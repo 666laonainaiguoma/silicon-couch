@@ -16,10 +16,14 @@ Pick a model to be the interviewer, then pick who sits opposite: another model's
 - **Fixed protocol, flexible wording.** Six open questions and standardised items are code; the interviewer model writes brief empathic/neutral bridges between questions and the final report.
 - **Two relational frames.** Warm alliance vs. neutral boundary, inspired by the original *When AI Takes the Couch* study.
 - **Deterministic scoring.** GAD‑7 (7 items; optional PHQ‑9, 9 items), per-item answers, reference bands, missing-answer handling, a support note when scores warrant care.
-- **Local-first and zero-dependency.** Node 22+ only. No `npm install`; no build step. API keys never touch the server-side session files.
+- **Local-first and zero-runtime-dependency.** Web version: Node 22+ only, no `npm install`; no build step. Windows users can also download the desktop installer. API keys never touch the server-side session files.
 - **Offline replay.** Try the whole flow with no API key: a recorded 2026-12-20 DeepSeek‑V4.1‑Flash warm-alliance session (GAD‑7 = 13/21).
 
 ## Quickstart
+
+**Windows desktop app:** download `Silicon-Couch-<version>-Setup.exe` from [GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest), run the installer wizard, and launch “硅基躺椅” from the desktop or Start menu. The installer is x64 and currently unsigned. Details (in Chinese): [docs/DESKTOP.md](docs/DESKTOP.md).
+
+**From source (web version):**
 
 ```bash
 git clone https://github.com/666laonainaiguoma/silicon-couch.git

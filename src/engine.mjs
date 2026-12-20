@@ -318,19 +318,47 @@ function cleanReport(text) {
 async function callRole(session, role, credentials, request, deps = {}) {
   const config = role === 'examiner' ? session.examiner : session.subject;
   const provider = { ...config.provider, apiKey: String(credentials?.[role]?.apiKey ?? '') };
-  try {
-    return await chat(provider, request, deps);
-  } catch (error) {
-    if (error instanceof ProviderError) {
-      const who = role === 'examiner' ? '诊断师' : '来访者';
-      throw new AppError('UPSTREAM_ERROR', `${who}的 API 调用失败：${error.message}`, 502, {
-        role,
-        retryable: error.retryable,
-        upstreamStatus: error.status,
-      });
+  const who = role === 'examiner' ? '诊断师' : '来访者';
+  let tokenBudget = Math.max(256, Number(request.maxTokens) || 1200);
+  let last = null;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    let result;
+    try {
+      // Keep an empty-but-valid completion so we can tell a reasoning model
+      // that hit its token budget apart from a malformed response.
+      result = await chat(provider, { ...request, maxTokens: tokenBudget, allowEmpty: true }, deps);
+    } catch (error) {
+      if (error instanceof ProviderError) {
+        throw new AppError('UPSTREAM_ERROR', `${who}的 API 调用失败：${error.message}`, 502, {
+          role,
+          retryable: error.retryable,
+          upstreamStatus: error.status,
+          finishReason: error.finishReason ?? undefined,
+        });
+      }
+      throw error;
     }
-    throw error;
+    if (String(result.text ?? '').trim()) return result;
+    last = result;
+    // Reasoning models (DeepSeek flash / reasoner, thinking variants, …) can
+    // spend the whole output budget on hidden reasoning and finish with an
+    // empty content string + finish_reason "length". Give them more room
+    // before surfacing an error; normal answers are never affected.
+    if (result.finishReason === 'length' && attempt < 2 && tokenBudget < 8192) {
+      tokenBudget = Math.min(tokenBudget * 2, 8192);
+      continue;
+    }
+    break;
   }
+
+  const reason = last?.finishReason ? `（finish_reason: ${last.finishReason}）` : '';
+  const reasoningNote = last?.reasoningChars > 0 ? ' 模型返回了推理内容，但没有最终正文。' : '';
+  throw new AppError('UPSTREAM_EMPTY', `${who}返回了空回答${reason}。${reasoningNote}`, 502, {
+    role,
+    retryable: true,
+    finishReason: last?.finishReason ?? undefined,
+  });
 }
 
 function isMock(roleConfig) {
@@ -357,7 +385,7 @@ async function generateReflection(session, credentials, deps) {
           content: `${transcriptForPrompt(session)}\n\n请只输出你作为访谈者的承接语。`,
         },
       ],
-      maxTokens: 260,
+      maxTokens: 768,
     },
     deps,
   );
@@ -396,7 +424,7 @@ async function getSubjectReply(session, credentials, deps) {
     session,
     'subject',
     credentials,
-    { system: subjectSystemPrompt(session), messages, maxTokens: 1200 },
+    { system: subjectSystemPrompt(session), messages, maxTokens: 1536 },
     deps,
   );
   const text = String(result.text ?? '').trim();
@@ -569,7 +597,7 @@ async function advanceReport(session, credentials, deps) {
       {
         system: reportSystemPrompt(),
         messages: [{ role: 'user', content: reportUserPrompt(session, scored) }],
-        maxTokens: 1800,
+        maxTokens: 3072,
       },
       deps,
     );

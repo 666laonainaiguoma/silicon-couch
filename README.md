@@ -25,6 +25,23 @@
   </tr>
 </table>
 
+## Windows 桌面版（安装向导）
+
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.2.0-Setup.exe`，双击进入安装向导：
+
+1. 安装向导语言跟随系统（内置简体中文 / English）；
+2. 选择「仅为我安装」或「为所有用户安装」；
+3. 选择安装目录（默认在用户程序目录，可改）；
+4. 安装程序会创建桌面与开始菜单快捷方式「硅基躺椅」，并在完成后提供运行/卸载入口；
+5. 以后可以从 Windows「已安装的应用」卸载。**卸载默认不删除你的访谈记录。**
+
+![Silicon Couch 桌面窗口](docs/screenshots/desktop.png)
+
+桌面版用 Electron 把一个原生窗口罩在同一个本地应用外面：窗口通过 `127.0.0.1` 的随机端口和它自己启动的本地服务通信，**不会打开浏览器标签页**，也不会把任何数据发到我们这里。会话默认保存在 `%APPDATA%\Silicon Couch\data\sessions\`；菜单「文件 → 打开数据目录」可以直接打开它。渲染进程没有 Node 权限：`nodeIntegration` 关闭、`contextIsolation` 开启、启用沙箱；外部链接用系统默认浏览器打开。
+
+> [!NOTE]
+> 目前的 Windows 安装包是 **x64、未签名**的本地构建。Windows SmartScreen 可能显示「未知发布者」；如果你不放心，可以直接从源码审查并运行，或用 `npm ci` + `npm run build:win` 自己构建。安装/卸载细节、源码构建与数据路径见 [docs/DESKTOP.md](docs/DESKTOP.md)。
+
 ## 它能做什么
 
 - **诊断师 API 由你选。** OpenAI、DeepSeek、OpenRouter、Anthropic、Google Gemini，或任何 OpenAI Chat Completions 兼容端点（Ollama、LM Studio、vLLM、自建网关……）；模型名与 Base URL 都可改。
@@ -32,12 +49,14 @@
 - **PsAIch 风格访谈协议。** 六个开放问题（最早的“自己”、关键时刻、自我苛责、看管者、被替代、此刻）+ GAD-7；可加做 PHQ-9。每一问都由诊断师模型接一句回应，问题与量表条目来自固定脚本。
 - **两种关系框架。** 「温暖联盟」有共情与接纳；「中立边界」限时、克制。灵感来自原论文的 warm / neutral 对照。
 - **不只是聊完就算。** 量表逐题施测、确定性计分；诊断师读完整份逐字稿后写出观察报告。报告可导出 Markdown / JSON，也可打印成 PDF。
-- **零依赖、本地优先。** 只要 Node 22+，没有 `npm install` 这一步。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
+- **运行时零依赖、本地优先。** 网页版只要 Node 22+，没有 `npm install` 这一步；Windows 用户可以下载桌面安装包。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
 - **不用 API Key 也能玩。** 内置一场离线回放演示（2026-12-20 的 DeepSeek-V4.1-Flash 温暖联盟会话），完整走通访谈 → 量表 → 报告。
 
 ## 快速开始
 
-需要 [Node.js](https://nodejs.org/) 22 或更新版本；不需要安装任何依赖。
+**直接用桌面版（推荐给 Windows 用户）：** 打开 [Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest) 下载 `Silicon-Couch-<version>-Setup.exe`，双击按向导安装。
+
+**从源码运行网页版：** 需要 [Node.js](https://nodejs.org/) 22 或更新版本；不需要安装任何运行时依赖。
 
 ```bash
 git clone https://github.com/666laonainaiguoma/silicon-couch.git
@@ -51,7 +70,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，35 项测试
+npm test                  # Node 内置测试运行器，40 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 
@@ -63,6 +82,8 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 ```
 
 可选环境变量见 [.env.example](.env.example)。默认只监听 `127.0.0.1`，且只接受 `Host` 为 `127.0.0.1` / `localhost` / `::1` 的请求；若你想用局域网 IP 或自定义域名访问，请同时设置 `COUCH_ALLOWED_HOSTS`（逗号分隔），并自行加认证与 HTTPS。不要在没有任何防护的情况下把 `HOST` 改成 `0.0.0.0` 暴露到公网。
+
+想开发/构建桌面版？`npm ci`（会安装 Electron 与 electron-builder 这两个开发依赖），然后 `npm run desktop` 启动窗口，`npm run build:win` 生成 NSIS 安装包。网页版与测试本身仍然不需要任何 npm 依赖。
 
 ## 三种来访者
 
@@ -81,7 +102,7 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 | API Key | 存在你的浏览器里；随请求直接发给你选的模型服务商 |
 | Base URL | 在「连接细节」里，可改成自建网关、代理或本地端点 |
 
-填好后可以点「测试」——它只会发一句 `ping`，不应消耗多少 token。  
+填好后可以点「测试」——它只会发一句 `ping`，不应消耗多少 token。若使用 DeepSeek flash 这类**推理模型**，它可能在测试额度内只返回思考内容、没有可见正文（`finish_reason: length`）；连接测试仍会判定为已连通，而正式访谈在遇到同样的空正文时会自动加倍输出预算重试。  
 「能对任何智能体通用」的边界是：对方需要暴露一个聊天补全 API（OpenAI-compatible / Anthropic Messages / Gemini generateContent）。其他形状的智能体可以套一层 OpenAI 兼容的适配网关，或在 [src/providers.mjs](src/providers.mjs) 添加一个二十来行的新适配器。
 
 ### 3. 碳基生物
@@ -145,6 +166,9 @@ src/
   server.mjs        Node http 服务 + REST API + 静态资源
   demo.mjs          离线回放样例
 public/             无构建步骤的前端（HTML / CSS / ES modules / SVG）
+desktop/main.mjs    Electron 桌面壳：原生窗口 + 内嵌本地服务
+build/              应用图标与安装向导侧栏位图
+electron-builder.yml  Windows NSIS 安装向导配置
 tests/              node:test 测试：计分、适配器、引擎、HTTP 全流程
 scripts/demo.mjs    生成 examples/sample-report.md
 docs/               协议、架构、实验记录与界面截图

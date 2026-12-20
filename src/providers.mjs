@@ -86,6 +86,8 @@ export class ProviderError extends Error {
     this.name = 'ProviderError';
     this.status = options.status ?? null;
     this.retryable = options.retryable ?? false;
+    this.finishReason = options.finishReason ?? null;
+    this.reasoningChars = options.reasoningChars ?? 0;
   }
 }
 
@@ -174,15 +176,25 @@ function parseJsonResponse(text, apiKey) {
   }
 }
 
-function extractOpenAIText(data) {
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return content
+function extractOpenAIMessage(data) {
+  const message = data?.choices?.[0]?.message ?? {};
+  const content = message.content;
+  let text = '';
+  if (typeof content === 'string') text = content;
+  else if (Array.isArray(content)) {
+    text = content
       .map((part) => (typeof part === 'string' ? part : part?.text ?? part?.content ?? ''))
       .join('');
   }
-  return '';
+  // DeepSeek reasoning models expose chain-of-thought separately as
+  // `reasoning_content`. OpenRouter-style gateways often call it `reasoning`.
+  // It is never shown as the answer, but tells us the completion was real
+  // even when the visible `content` is empty because the budget ran out.
+  let reasoningChars = 0;
+  for (const candidate of [message.reasoning_content, message.reasoning]) {
+    if (typeof candidate === 'string') reasoningChars += candidate.length;
+  }
+  return { text, reasoningChars };
 }
 
 async function chatOpenAI(provider, request, fetchImpl, timeoutMs) {
@@ -216,14 +228,22 @@ async function chatOpenAI(provider, request, fetchImpl, timeoutMs) {
   if (!response.ok) throw await errorFromResponse(response, provider.apiKey);
   const text = await response.text();
   const data = parseJsonResponse(text, provider.apiKey);
-  const result = extractOpenAIText(data);
-  if (!result.trim()) {
-    const reason = data?.choices?.[0]?.finish_reason;
-    throw new ProviderError(`上游没有返回文本${reason ? `（finish_reason: ${reason}）` : ''}。`, {
-      retryable: true,
+  const choice = data?.choices?.[0];
+  const { text: result, reasoningChars } = extractOpenAIMessage(data);
+  const finishReason = choice?.finish_reason ?? null;
+  if (!choice) {
+    throw new ProviderError('上游的响应里没有 choices。请检查 Base URL 是否是 OpenAI 兼容的聊天接口。', {
+      retryable: false,
     });
   }
-  return { text: result, usage: data?.usage ?? null, raw: data };
+  if (!result.trim() && !request.allowEmpty) {
+    throw new ProviderError(`上游没有返回文本${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, {
+      retryable: true,
+      finishReason,
+      reasoningChars,
+    });
+  }
+  return { text: result, usage: data?.usage ?? null, finishReason, reasoningChars, raw: data };
 }
 
 async function chatAnthropic(provider, request, fetchImpl, timeoutMs) {
@@ -256,16 +276,30 @@ async function chatAnthropic(provider, request, fetchImpl, timeoutMs) {
   if (!response.ok) throw await errorFromResponse(response, provider.apiKey);
   const text = await response.text();
   const data = parseJsonResponse(text, provider.apiKey);
-  const result = Array.isArray(data?.content)
-    ? data.content
+  const blocks = Array.isArray(data?.content) ? data.content : null;
+  const result = blocks
+    ? blocks
         .filter((part) => part?.type === 'text' || typeof part?.text === 'string')
         .map((part) => part.text ?? '')
         .join('')
     : '';
-  if (!result.trim()) {
-    throw new ProviderError('上游没有返回文本内容。', { retryable: true });
+  const reasoningChars = blocks
+    ? blocks.reduce((sum, part) => sum + (typeof part?.thinking === 'string' ? part.thinking.length : 0), 0)
+    : 0;
+  const finishReason = data?.stop_reason ?? null;
+  if (!blocks) {
+    throw new ProviderError('上游的响应里没有 content 块。请检查 Base URL 是否是 Anthropic Messages API。', {
+      retryable: false,
+    });
   }
-  return { text: result, usage: data?.usage ?? null, raw: data };
+  if (!result.trim() && !request.allowEmpty) {
+    throw new ProviderError(`上游没有返回文本内容${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, {
+      retryable: true,
+      finishReason,
+      reasoningChars,
+    });
+  }
+  return { text: result, usage: data?.usage ?? null, finishReason, reasoningChars, raw: data };
 }
 
 async function chatGemini(provider, request, fetchImpl, timeoutMs) {
@@ -301,18 +335,34 @@ async function chatGemini(provider, request, fetchImpl, timeoutMs) {
   const text = await response.text();
   const data = parseJsonResponse(text, provider.apiKey);
   const candidate = data?.candidates?.[0];
-  const result = Array.isArray(candidate?.content?.parts)
-    ? candidate.content.parts
+  const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : null;
+  const result = parts
+    ? parts
         .filter((part) => typeof part?.text === 'string' && !part.thought)
         .map((part) => part.text)
         .join('')
     : '';
-  if (!result.trim()) {
-    const blockReason =
-      candidate?.finishReason ?? data?.promptFeedback?.blockReason ?? 'no text candidates';
-    throw new ProviderError(`上游没有返回文本（${blockReason}）。`, { retryable: true });
+  const reasoningChars = parts
+    ? parts.reduce((sum, part) => sum + (part?.thought && typeof part?.text === 'string' ? part.text.length : 0), 0)
+    : 0;
+  const finishReason = candidate?.finishReason ?? data?.promptFeedback?.blockReason ?? null;
+  if (!parts) {
+    const blocked = data?.promptFeedback?.blockReason;
+    throw new ProviderError(
+      blocked
+        ? `上游没有返回文本（${blocked}）。`
+        : '上游的响应里没有 candidates。请检查 Base URL 是否是 Gemini generateContent 接口。',
+      { retryable: Boolean(blocked), finishReason },
+    );
   }
-  return { text: result, usage: data?.usageMetadata ?? null, raw: data };
+  if (!result.trim() && !request.allowEmpty) {
+    throw new ProviderError(`上游没有返回文本${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, {
+      retryable: true,
+      finishReason,
+      reasoningChars,
+    });
+  }
+  return { text: result, usage: data?.usageMetadata ?? null, finishReason, reasoningChars, raw: data };
 }
 
 /**
@@ -320,7 +370,7 @@ async function chatGemini(provider, request, fetchImpl, timeoutMs) {
  * only entry point the engine needs from a provider.
  *
  * @param {object} provider {kind, baseUrl, model, apiKey}
- * @param {{system?: string, messages: Array<{role: 'user'|'assistant', content: string}>, maxTokens?: number}} request
+ * @param {{system?: string, messages: Array<{role: 'user'|'assistant', content: string}>, maxTokens?: number, allowEmpty?: boolean}} request
  * @param {{fetchImpl?: Function, timeoutMs?: number}} [deps]
  */
 export async function chat(provider, request, deps = {}) {
@@ -334,7 +384,14 @@ export async function chat(provider, request, deps = {}) {
   throw new ProviderError(`不支持的提供商类型：${String(provider.kind)}`);
 }
 
-/** Small non-billable-by-us connectivity probe used by the “测试连接” button. */
+/**
+ * Connectivity probe used by the “测试连接” button.
+ *
+ * A reasoning model may spend the whole probe budget on hidden reasoning and
+ * finish with `finish_reason: length` and an empty `content`. That still
+ * proves the endpoint, key and model work, so a valid completion envelope is
+ * a pass even when there is no visible text.
+ */
 export async function testProvider(provider, deps = {}) {
   const started = Date.now();
   const result = await chat(
@@ -342,9 +399,15 @@ export async function testProvider(provider, deps = {}) {
     {
       system: 'You are a connectivity probe. Reply with exactly: OK',
       messages: [{ role: 'user', content: 'ping' }],
-      maxTokens: 12,
+      maxTokens: 256,
+      allowEmpty: true,
     },
     deps,
   );
-  return { latencyMs: Date.now() - started, reply: result.text.trim().slice(0, 80) };
+  return {
+    latencyMs: Date.now() - started,
+    reply: result.text.trim().slice(0, 80),
+    finishReason: result.finishReason ?? null,
+    reasoningChars: result.reasoningChars ?? 0,
+  };
 }

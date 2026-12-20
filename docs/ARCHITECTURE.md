@@ -197,8 +197,8 @@ console.log(decorateSession(s).results, s.report.markdown);
 
 ```ts
 provider = { kind: 'openai' | 'anthropic' | 'gemini', baseUrl, model, apiKey?, presetId? }
-request  = { system?: string, messages: Array<{role:'user'|'assistant', content:string}>, maxTokens?: number }
-→ { text: string, usage: any, raw: any }
+request  = { system?: string, messages: Array<{role:'user'|'assistant', content:string}>, maxTokens?: number, allowEmpty?: boolean }
+→ { text: string, usage: any, finishReason: string|null, reasoningChars: number, raw: any }
 ```
 
 - **openai**：`POST {baseUrl}/chat/completions`，`Authorization: Bearer …`，发 `model/messages/stream:false/max_tokens`。如果 baseUrl 已是 `/chat/completions` 不会重复拼接。适配 OpenAI、DeepSeek、OpenRouter、Ollama、LM Studio、vLLM 以及任何兼容网关。若 `presetId === 'openrouter'` 会加 `X-Title: Silicon Couch`。
@@ -206,6 +206,15 @@ request  = { system?: string, messages: Array<{role:'user'|'assistant', content:
 - **gemini**：`POST {baseUrl}/models/{model}:generateContent`，`x-goog-api-key`；`contents` 的 assistant → model，`systemInstruction` 独立；会跳过带 `thought: true` 的 part。
 
 错误统一成 `ProviderError`：带 HTTP 状态、是否可重试、清除掉响应中的 API Key。服务层再包装成 `AppError` 并给出是 examiner 还是 subject 出错。超时默认 180 秒，可通过 `timeoutMs` 改。
+
+### 推理模型与空正文
+
+`DeepSeek flash` 一类的推理模型可能把输出预算都花在隐藏推理上，返回 HTTP 200、`content: ""`、`reasoning_content: "…"` 和 `finish_reason: "length"`。这不是连接失败，也不应该被当成模型“没有回复”：
+
+- `chat()` 默认对空正文抛 `ProviderError`（`finishReason / reasoningChars` 作为元数据带上）；传 `allowEmpty: true` 可拿到有效的空 completion envelope。
+- **连接测试** `testProvider()` 用 `maxTokens: 256, allowEmpty: true`，只要响应是有效的聊天 completion envelope（OpenAI choices / Anthropic content blocks / Gemini candidates）就算连通。返回 `{latencyMs, reply, finishReason, reasoningChars}`；即使 `reply === ""` 且 `finishReason === "length"`，`/api/test-provider` 也是 200。
+- **正式访谈** 的 `callRole()` 遇到空正文且 `finishReason === "length"` 时，会自动把输出预算加倍重试（最多 3 次，上限 8192 tokens）。起始预算：承接语 768、访谈回答 1536、报告 3072。普通回答路径完全不受影响。
+- 若三次都用完仍无正文，才抛出 `UPSTREAM_EMPTY`，错误消息包含 `finish_reason` 和推理型模型的提示。
 
 新增提供商：写一个与 `chatOpenAI` 同形的函数（接收 `provider, request, fetchImpl, timeoutMs`），在 `chat()` 里加一个 kind 分支，并在 `PROVIDER_KINDS` 和 UI 预设里加入它。现有测试文件 `tests/providers.test.mjs` 可以直接照抄一个本地 mock-server 测试。
 
@@ -229,6 +238,12 @@ request  = { system?: string, messages: Array<{role:'user'|'assistant', content:
 
 `public/app.js` 无依赖、无构建。状态在上层 `state` 对象，事件通过 `data-action` 委托。API Key 仅存在 `sessionStorage`（勾选记住时另存 `localStorage`），不会发到会话文件。CSP 是 `script-src 'self'`，页面里没有内联脚本。
 
+## 桌面壳（Windows 安装包）
+
+`desktop/main.mjs` 用 Electron 做窗口壳：启动时调 `createAppServer({ dataDir })` 在 `127.0.0.1:0` 监听，再把随机端口加载进 `BrowserWindow`。`nodeIntegration: false`、`contextIsolation: true`、`sandbox: true`、无 preload；外链交给系统浏览器；单实例锁。打包配置在 `electron-builder.yml`（NSIS、x64、可选安装目录、桌面与开始菜单快捷方式、安装向导侧栏），应用图标/安装器视觉在 `build/`。数据默认在 `%APPDATA%\Silicon Couch\data\sessions\`。完整说明见 [DESKTOP.md](DESKTOP.md)。
+
+Electron 与 electron-builder 只在 `devDependencies`，不会进入 asar；不装 devDependencies 时网页版与 `npm test` 依然零依赖可运行。
+
 ## 测试与演示
 
 ```bash
@@ -236,4 +251,4 @@ npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 
-测试覆盖：`parseScaleScore` 的各种输入；GAD‑7 / PHQ‑9 边界与缺失；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；会话验证；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。
+测试覆盖（当前 40 项）：`parseScaleScore` 的各种输入；GAD‑7 / PHQ‑9 边界与缺失；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

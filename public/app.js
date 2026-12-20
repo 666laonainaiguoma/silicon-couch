@@ -568,7 +568,15 @@ async function handleTestProvider(role, button) {
     });
     if (result) {
       result.classList.remove('is-error');
-      result.textContent = `通了 · ${data.latencyMs} ms · 它说：“${data.reply || 'OK'}”`;
+      if (data.reply) {
+        result.textContent = `通了 · ${data.latencyMs} ms · 它说：“${data.reply}”`;
+      } else if (data.finishReason === 'length') {
+        const why = data.reasoningChars > 0 ? '模型在测试额度内只返回了推理内容' : '模型在测试额度内返回了空正文';
+        result.textContent = `通了 · ${data.latencyMs} ms · ${why}（finish_reason: length），API 已连通，不影响正式使用`;
+      } else {
+        const why = data.finishReason ? `（finish_reason: ${data.finishReason}）` : '';
+        result.textContent = `通了 · ${data.latencyMs} ms · API 已连通，模型未返回正文${why}`;
+      }
     }
   } catch (error) {
     if (result) {

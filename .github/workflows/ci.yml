@@ -20,6 +20,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Syntax-check the browser script and desktop entry
+        run: |
+          node --check public/app.js
+          node --check desktop/main.mjs
       - name: Run tests (no dependencies to install)
         run: npm test
       - name: Smoke-run the offline demo generator

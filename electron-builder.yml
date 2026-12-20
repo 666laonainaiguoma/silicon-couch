@@ -1,0 +1,43 @@
+appId: com.siliconcouch.app
+productName: Silicon Couch
+copyright: Copyright © 2026 Silicon Couch contributors
+artifactName: Silicon-Couch-${version}-Setup.${ext}
+directories:
+  output: release
+  buildResources: build
+files:
+  - desktop/**/*
+  - src/**/*
+  - public/**/*
+  - package.json
+  - LICENSE
+  - README.md
+  - docs/PROTOCOL.md
+asar: true
+npmRebuild: false
+nodeGypRebuild: false
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  executableName: SiliconCouch
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 硅基躺椅
+  uninstallDisplayName: 硅基躺椅 · Silicon Couch
+  deleteAppDataOnUninstall: false
+  displayLanguageSelector: false
+  installerLanguages:
+    - zh_CN
+    - en_US
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/installerSidebar.bmp

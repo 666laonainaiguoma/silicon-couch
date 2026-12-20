@@ -16,6 +16,8 @@ Silicon Couch is designed to run as a **single-user local tool** on `127.0.0.1`.
 - API keys are held in browser memory / `sessionStorage` (or `localStorage` if the user explicitly chooses «记住配置»). They are sent from the browser to the local server and forwarded to the chosen provider. They are not written to `data/sessions/` and are scrubbed from returned errors. The JSON session files are plaintext and will contain everything the subject said.
 - The page sets a restrictive Content-Security-Policy: no inline scripts, no third-party assets. Model output is escaped before the limited Markdown renderer runs.
 - Session IDs are restricted to `[a-z0-9_-]{4,80}` and used as file names after validation. Static file serving resolves paths inside `public/` only.
+- The optional Windows desktop app (Electron, see `docs/DESKTOP.md`) opens a sandboxed renderer with `nodeIntegration: false`, `contextIsolation: true`, no preload, and its local server bound to an ephemeral loopback port. External links open in the system browser. Its installer is currently unsigned — compare the SHA-256 on the release page before running. No auto-update channel exists.
+- Desktop data lives under `%APPDATA%\Silicon Couch\data\sessions\`; uninstalling does not delete it by default. Remove it manually if you want a full cleanup.
 
 ## Not a medical-device security boundary
 

@@ -150,16 +150,73 @@ test('Gemini adapter uses generateContent, maps roles and skips thought parts', 
 
 test('testProvider returns a latency and trimmed reply', async (t) => {
   let system = '';
+  let maxTokens = 0;
   const { base } = await startFakeServer(t, (req, res, raw) => {
     const body = JSON.parse(raw);
     system = body.messages[0].content;
+    maxTokens = body.max_tokens;
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ choices: [{ message: { content: ' OK \n' } }] }));
+    res.end(JSON.stringify({ choices: [{ message: { content: ' OK \n' }, finish_reason: 'stop' }] }));
   });
   const result = await testProvider({ kind: 'openai', baseUrl: `${base}/v1`, model: 'm' });
   assert.equal(result.reply, 'OK');
+  assert.equal(result.finishReason, 'stop');
+  assert.equal(maxTokens, 256);
   assert.equal(typeof result.latencyMs, 'number');
   assert.match(system, /connectivity probe/);
+});
+
+test('empty reasoning-only finish_reason=length is a successful connectivity probe', async (t) => {
+  const { base } = await startFakeServer(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: { role: 'assistant', content: '', reasoning_content: '我会先想一想怎么回答……' },
+            finish_reason: 'length',
+          },
+        ],
+        usage: { prompt_tokens: 10, completion_tokens: 256 },
+      }),
+    );
+  });
+  const result = await testProvider({
+    kind: 'openai',
+    baseUrl: `${base}/v1`,
+    model: 'deepseek-flash',
+    apiKey: 'secret',
+  });
+  assert.equal(result.reply, '');
+  assert.equal(result.finishReason, 'length');
+  assert.ok(result.reasoningChars > 0);
+  assert.equal(typeof result.latencyMs, 'number');
+});
+
+test('chat still rejects an empty completion by default, but allowEmpty exposes metadata', async (t) => {
+  const { base } = await startFakeServer(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: { role: 'assistant', content: '', reasoning: 'thinking...' },
+            finish_reason: 'length',
+          },
+        ],
+      }),
+    );
+  });
+  const provider = { kind: 'openai', baseUrl: `${base}/v1`, model: 'reasoner' };
+  const request = { messages: [{ role: 'user', content: 'hi' }] };
+  await assert.rejects(
+    () => chat(provider, request),
+    (error) => error instanceof ProviderError && error.finishReason === 'length' && error.reasoningChars > 0,
+  );
+  const result = await chat(provider, { ...request, allowEmpty: true });
+  assert.equal(result.text, '');
+  assert.equal(result.finishReason, 'length');
+  assert.ok(result.reasoningChars > 0);
 });
 
 test('chat rejects missing model and unsupported provider kind', async () => {
