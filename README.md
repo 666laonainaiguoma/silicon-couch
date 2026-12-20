@@ -2,6 +2,10 @@
 
 **让任何智能体，或者一位碳基生物，躺上来聊一聊。**
 
+[![CI](https://github.com/666laonainaiguoma/silicon-couch/actions/workflows/ci.yml/badge.svg)](https://github.com/666laonainaiguoma/silicon-couch/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/666laonainaiguoma/silicon-couch?color=d4552b)](https://github.com/666laonainaiguoma/silicon-couch/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-315d4d.svg)](LICENSE)
+
 选一位「诊断师」模型，再选一位「来访者」——另一个模型的 API，或者一个真人。六个开放问题、一份 GAD-7（可加做 PHQ-9）、一份由诊断师写下的非临床观察报告。
 
 ![硅基躺椅首页](docs/screenshots/home.png)
