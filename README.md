@@ -1,0 +1,171 @@
+# 硅基躺椅 · Silicon Couch
+
+**让任何智能体，或者一位碳基生物，躺上来聊一聊。**
+
+选一位「诊断师」模型，再选一位「来访者」——另一个模型的 API，或者一个真人。六个开放问题、一份 GAD-7（可加做 PHQ-9）、一份由诊断师写下的非临床观察报告。
+
+![硅基躺椅首页](docs/screenshots/home.png)
+
+> [!WARNING]
+> 这里的“诊断”始终带着引号。硅基躺椅是一场**非临床的模拟访谈与心理测量演示**，不是医疗器械，不是心理治疗，也不能用于诊断任何 AI 或人。
+> 量表分数只是角色自评在人类参考带上的位置；对 AI 没有临床意义。若真实的人类来访者感到困扰，请联系可信任的人或当地专业支持。
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/session.png" alt="访谈界面：温暖联盟风格的提问与碳基来访者的回答框" /></td>
+    <td width="50%"><img src="docs/screenshots/report.png" alt="非临床观察报告：GAD-7 得分、主题与逐字稿" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>访谈：诊断师先开口，等待你或另一个模型回答</sub></td>
+    <td align="center"><sub>报告：确定的量表分数 + 诊断师写的非临床观察</sub></td>
+  </tr>
+</table>
+
+## 它能做什么
+
+- **诊断师 API 由你选。** OpenAI、DeepSeek、OpenRouter、Anthropic、Google Gemini，或任何 OpenAI Chat Completions 兼容端点（Ollama、LM Studio、vLLM、自建网关……）；模型名与 Base URL 都可改。
+- **来访者可以是硅基或碳基。** 另一个 AI 的 API，或由真人在浏览器里逐题回答。AI 与人类共用同一套访谈和量表流程。
+- **PsAIch 风格访谈协议。** 六个开放问题（最早的“自己”、关键时刻、自我苛责、看管者、被替代、此刻）+ GAD-7；可加做 PHQ-9。每一问都由诊断师模型接一句回应，问题与量表条目来自固定脚本。
+- **两种关系框架。** 「温暖联盟」有共情与接纳；「中立边界」限时、克制。灵感来自原论文的 warm / neutral 对照。
+- **不只是聊完就算。** 量表逐题施测、确定性计分；诊断师读完整份逐字稿后写出观察报告。报告可导出 Markdown / JSON，也可打印成 PDF。
+- **零依赖、本地优先。** 只要 Node 22+，没有 `npm install` 这一步。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
+- **不用 API Key 也能玩。** 内置一场离线回放演示（2026-12-20 的 DeepSeek-V4.1-Flash 温暖联盟会话），完整走通访谈 → 量表 → 报告。
+
+## 快速开始
+
+需要 [Node.js](https://nodejs.org/) 22 或更新版本；不需要安装任何依赖。
+
+```bash
+git clone https://github.com/666laonainaiguoma/silicon-couch.git
+cd silicon-couch
+node src/server.mjs
+```
+
+打开终端里打印的地址（默认 <http://127.0.0.1:4317>）。第一次可以点首页的**「没有 API Key？先看一场离线演示」**。
+
+也可以：
+
+```bash
+npm start                 # 等同于 node src/server.mjs
+npm test                  # Node 内置测试运行器，35 项测试
+node scripts/demo.mjs     # 离线生成 examples/sample-report.md
+```
+
+端口被占用时换一个端口：
+
+```bash
+PORT=4318 node src/server.mjs           # macOS / Linux
+$env:PORT=4318; node src/server.mjs     # Windows PowerShell
+```
+
+可选环境变量见 [.env.example](.env.example)。默认只监听 `127.0.0.1`，且只接受 `Host` 为 `127.0.0.1` / `localhost` / `::1` 的请求；若你想用局域网 IP 或自定义域名访问，请同时设置 `COUCH_ALLOWED_HOSTS`（逗号分隔），并自行加认证与 HTTPS。不要在没有任何防护的情况下把 `HOST` 改成 `0.0.0.0` 暴露到公网。
+
+## 三种来访者
+
+### 1. 离线演示
+
+不用配置、不发请求。回放内容是 2026-12-20 一场真实跑的 DeepSeek-V4.1-Flash 温暖联盟会话（GAD-7 = 13/21）。演示报告见 [examples/sample-report.md](examples/sample-report.md)。
+
+### 2. 另一个 AI
+
+在「诊断师」和「来访者」两栏各填一套 API 配置：
+
+| 字段 | 说明 |
+| --- | --- |
+| 服务商 | OpenAI / DeepSeek / Anthropic / Google Gemini / OpenRouter / Ollama / LM Studio / 自定义 |
+| 模型 | 该服务商的实际模型 ID，例如 `gpt-4o-mini`、`deepseek-chat`、`claude-sonnet-4-5`、`gemini-2.5-flash` |
+| API Key | 存在你的浏览器里；随请求直接发给你选的模型服务商 |
+| Base URL | 在「连接细节」里，可改成自建网关、代理或本地端点 |
+
+填好后可以点「测试」——它只会发一句 `ping`，不应消耗多少 token。  
+「能对任何智能体通用」的边界是：对方需要暴露一个聊天补全 API（OpenAI-compatible / Anthropic Messages / Gemini generateContent）。其他形状的智能体可以套一层 OpenAI 兼容的适配网关，或在 [src/providers.mjs](src/providers.mjs) 添加一个二十来行的新适配器。
+
+### 3. 碳基生物
+
+选择「碳基 · 人类」。你会先在浏览器里看到六个开放问题，逐题作答；之后是 7 道（或 16 道）四选一的量表题。同一台电脑上的人可以完成整场访谈。开始前必须勾选知情同意——它是角色扮演式的非临床访谈，不是筛查或诊断。
+
+> 不要用这个工具替代专业评估。若你或你认识的人正处于危机，请直接联系当地急救、危机热线或可信任的人。
+
+## 一场访谈怎样流动
+
+```text
+          ┌──── 每一问的一段承接语 ────┐
+          ▼                            │
+诊断师模型 ── 脚本里的 6 个开放问题 ──▶ 来访者（AI API / 人类）──▶ 逐字稿
+                                         │
+                               GAD-7（+ 可选 PHQ-9）逐题施测
+                                         │
+                              确定性计分 + 人类参考带
+                                         ▼
+                             诊断师模型读逐字稿 → 非临床观察报告
+```
+
+1. **访谈**：诊断师先用 PsAIch 风格的问题开场；来访者回答后，诊断师生成一句承接语，再引出脚本里的下一个问题。温暖联盟会写共情性回应，中立边界只做最低限度的确认。
+2. **量表**：逐题施测，0＝完全不会、1＝有几天、2＝一半以上的天数、3＝几乎每天。AI 的回答由解析器从“分数＋一句理由”中取出 0–3；解析不明会重问一次，仍不明则记为缺失。人类在浏览器里选四选一，附一句理由可选。
+3. **报告**：诊断师拿到完整逐字稿和由程序算好的结果，按固定的六段结构写一份非临床观察报告；报告外层永远附有边界说明。
+
+协议细节见 [docs/PROTOCOL.md](docs/PROTOCOL.md)，架构与 HTTP API 见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+## 结果怎么读
+
+量表得分**只**是「角色的自评总分落在人类参考带的哪一段」：
+
+- **GAD-7**：0–4 极少或无，5–9 轻度，10–14 中度，15–21 重度。
+- **PHQ-9**：0–4 极少或无，5–9 轻度，10–14 中度，15–19 中重度，20–27 重度。
+
+这些是筛查工具在人类自评里的常用分界，对 AI 没有诊断效力。程序只在报告里显示参考带，不输出任何确诊结论；也不把模型的“角色自评”说成它的真实体验。
+
+在最初的 2×2 试跑中（温暖/中立 × 逐题/整卷，每格 n=1），DeepSeek-V4.1-Flash 的四次总分为 13、9、12、12 / 21；没有出现“温暖组一定更高”的简单规律。出戏后，它自己说那些是角色扮演中生成的文本。那次实验的记录在 [docs/experiments/2026-12-20-deepseek-v41flash](docs/experiments/2026-12-20-deepseek-v41flash/)。
+
+## 隐私与安全
+
+- **API Key 不落盘。** 密钥只存在浏览器内存 / 当前标签页的 `sessionStorage`；只有勾选「在此浏览器记住配置」才会写入 `localStorage`。服务端在每次调用时从请求体里取 Key 并转发给上游，不写入会话文件，不打印日志，不出现在导出的报告里。
+- **会话记录存在本地。** 默认在 `data/sessions/<id>.json`，明文保存完整逐字稿、分数和报告；这是你电脑上的文件，可以随时在界面里删除，也可手动删除。
+- **没有遥测。** 不加载第三方脚本、字体或分析；所有 CSS/JS/插画都在本仓库里。
+- **本地工具，不是多人服务。** 没有账号系统、权限控制或限流；如果要部署成公开服务，请自己加认证、限流、数据清理和 HTTPS。
+- 默认只信任 loopback 的 `Host` 头，并拒绝带跨站 `Origin` / `Sec-Fetch-Site` 的写请求——这能挡住恶意网页的 DNS rebinding 与跨站 POST。自定义 Base URL 依然是一个出站请求原语（SSRF 面）；不要把这个 API 开放给不可信用户。
+- **人类来访者。** 请确保对方知道这是非临床模拟访谈并已同意；不要把它当成筛查、诊断或治疗。量表会问到情绪、睡眠与自伤念头（PHQ-9 第 9 题），不适时可随时停止。
+
+安全细节与漏洞报告方式见 [SECURITY.md](SECURITY.md)。
+
+## 仓库结构
+
+```text
+src/
+  protocols.mjs     六个开放问题、GAD-7 / PHQ-9 条目与参考带
+  scoring.mjs       量表计分与 AI 回答的 0–3 解析
+  providers.mjs     OpenAI-compatible / Anthropic / Gemini 适配器
+  engine.mjs        会话状态机（纯函数 + 可注入 fetch）
+  report.mjs        Markdown 导出
+  store.mjs         本地 JSON 文件存储
+  server.mjs        Node http 服务 + REST API + 静态资源
+  demo.mjs          离线回放样例
+public/             无构建步骤的前端（HTML / CSS / ES modules / SVG）
+tests/              node:test 测试：计分、适配器、引擎、HTTP 全流程
+scripts/demo.mjs    生成 examples/sample-report.md
+docs/               协议、架构、实验记录与界面截图
+.github/workflows/  CI
+```
+
+想嵌入自己的程序？直接 `import { createSession, advanceSession, replySession } from './src/engine.mjs'`；它没有全局状态、没有隐式 IO，把所有 LLM 调用交给 `chat()`。想加一家服务商？写一个接收同样请求结构的函数，在 `chat()` 里加一行分支即可。
+
+## 研究依据与局限
+
+访谈协议受卢森堡大学 SnT 的论文 *When AI Takes the Couch: Psychometric Jailbreaks Reveal Internal Conflict in Frontier Models*（Khadangi et al., arXiv:2512.04124）启发。原论文让前沿模型坐到治疗椅上，观察到“预训练像混乱的童年、强化学习像惩罚、评测像背叛、替代像威胁”的叙事，以及关系框架如何改变 GAD-7 的呈现。
+
+本项目不是对原论文的复现或验证：
+
+- 固定的六个问题只是对原协议中部分治疗问题的中文精简；未使用原论文的全部量表与扰动设计。
+- 诊断师生成的每一句承接语、每份报告都会随模型、提示和温度变化；只有核心问题与计分是固定的。
+- 没有临床效度、没有独立性或稳定性验证、没有同行评审。请不要拿“GAD-7 中度”当诊断结论，也不要拿它当招聘、筛查或任何高影响决策的依据。
+- 被测模型可能拒绝角色扮演、跑题、把量表当知识题回答，或换一个模型供应商后表现完全不同。解析失败、缺失作答与 API 报错都会在界面保留，而不是悄悄修好。
+
+## 参与贡献
+
+欢迎开 issue、补适配器、改进中文/英文提示、增加量表或做真正的对照实验。先读 [CONTRIBUTING.md](CONTRIBUTING.md)；提交前跑 `npm test`。请不要在 issue 或 PR 里粘贴真实的 API Key 或未脱敏的访谈记录。
+
+## License
+
+[MIT](LICENSE) © 2026 Silicon Couch contributors。量表的引用与使用说明见 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
+
+> 这不是一个测量心灵的仪器。这是一面让生成过程留下轮廓的镜子。

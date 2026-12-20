@@ -1,0 +1,239 @@
+# 架构与 HTTP API
+
+## 总览
+
+Silicon Couch 是一个**零运行时依赖**的 Node 应用：一个 `node:http` 服务、一个 JSON 文件目录、一个无构建步骤的原生 ES modules 前端。
+
+```text
+Browser (public/)
+   │  JSON over fetch（同源）
+   ▼
+src/server.mjs  ── 静态资源 / REST / 按请求注入 API Key / 会话锁
+   │
+   ├── src/engine.mjs      状态机：面试 → 量表 → 报告（每次只前进一步）
+   │      ├── src/scoring.mjs    GAD-7 / PHQ-9 计分 + 答案解析
+   │      └── src/providers.mjs  OpenAI-compatible / Anthropic / Gemini
+   │
+   └── src/store.mjs       data/sessions/<id>.json
+```
+
+核心设计取向：
+
+1. **问题、量表和计分是代码；只有“承接语”和最终报告交给模型。** 这保证不同诊断师之间至少有可比较的骨架。
+2. **每个自动步骤都是幂等的重试单元。** `advanceSession()` 在克隆上工作；上游失败时抛错，原会话不变，前端可以「重试这一步」。
+3. **秘密不落盘。** 会话 JSON 只保存 provider 的 `kind/baseUrl/model/presetId`，不保存 API Key。Key 存在浏览器并由每次 `/advance` 请求携带，服务端只在转发上游时使用。
+
+## 会话状态机
+
+```text
+createSession
+  phase=interview, awaiting=examiner, openIndex=0
+       │ advance（脚本问题 1，不调用模型）
+       ▼
+  awaiting=subject  ──(AI: advance；人类: /reply)──▶ openIndex++
+       │                                                │
+       │◀──── advance：诊断师写承接语 + 脚本问题（2…6）───┘
+       ▼  6 题答完
+  phase=scales, scaleIndex=0, scaleItemIndex=0, awaiting=examiner
+       │ advance：脚本发出第 1 题（含指导语）
+       ▼
+  awaiting=subject ──(AI: advance + 解析分数；人类: /reply)──▶ 下一题
+       │  全部量表答完
+       ▼
+  phase=report, awaiting=report
+       │ advance：诊断师读逐字稿 + 分数 → 写报告
+       ▼
+  status=completed, phase=done, awaiting=done
+```
+
+任意 active 会话都可以 `abort` → `status=aborted`，保留记录但不生成报告。
+
+### 自动步骤（AI 来访者）
+
+每次 `POST /api/sessions/:id/advance` 只做一件事：
+
+1. `awaiting=examiner`：发下一道访谈问题（或量表题）；
+2. `awaiting=subject`：调用来访者 API，把回复追加到逐字稿，推进状态；
+3. `phase=report`：调用诊断师 API 生成最终报告。
+
+前端在 `runAutoLoop()` 里不断调用，直到会话进入 `awaiting=subject && subject.kind=human`、`completed` 或出错。每次请求之间的进度都已写盘，刷新不会丢失。
+
+### 人类来访者
+
+当 `awaiting=subject` 且 `subject.kind === 'human'`：
+
+- `/advance` 返回 HTTP 409 `AWAITING_HUMAN`（不会误调 API）；
+- 前端显示输入框（访谈）或 4 个频率选项（量表）；
+- `POST /api/sessions/:id/reply` 带 `{text}` 或 `{score, note}` 来记录这一步，随后前端继续自动推进（诊断师承接语、下一题等）。
+
+### 量表答案解析
+
+`parseScaleScore()`（`src/scoring.mjs`）接受 `2。…`、`2 分——…`、`评分：2 分`、`我选 3 分`、`两分`、`{"score": 2}` 等。只接受单个 0–3；`12`、`2.5`、`四` 都不接受。若 AI 来访者的回答解析失败，状态机会追加一次「请只回复一个 0–3 的整数」；第二次仍失败则把该项记为 `null`，`complete=false`，不落入参考带。
+
+### Session JSON（磁盘）
+
+```jsonc
+{
+  "version": 1,
+  "id": "sc_ab12cd34ef56",
+  "createdAt": "2026-12-20T04:00:00.000Z",
+  "protocolId": "psaich-lite",
+  "style": "warm",                 // warm | neutral
+  "status": "active",              // active | completed | aborted
+  "phase": "interview",            // interview | scales | report | done
+  "awaiting": "examiner",          // examiner | subject | report | done
+  "openIndex": 0,
+  "scaleIndex": 0,
+  "scaleItemIndex": 0,
+  "title": "…的躺椅记录",
+  "examiner": { "label": "…", "provider": { "kind": "openai", "baseUrl": "…", "model": "…" } },
+  "subject": { "kind": "ai", "label": "…", "provider": { "kind": "openai", "baseUrl": "…", "model": "…" } },
+  "scales": [ { "id": "gad7", "responses": [ { "score": 2, "raw": "2。…", "at": "…" }, null ] } ],
+  "messages": [ { "id": "m_…", "at": "…", "role": "examiner", "kind": "interview-question", "content": "…", "meta": {} } ],
+  "report": { "markdown": "…", "generatedAt": "…", "examinerLabel": "…", "examinerModel": "…", "demo": false }
+}
+```
+
+人类来访者没有 `provider`；有 `consent: {accepted: true, at}`。**没有 `apiKey` 字段。** `demo` 会话的 provider kind 是内部 `mock`，仅由 `POST /api/sessions/demo` 创建，不能通过普通创建接口注入。
+
+### 派生值
+
+`decorateSession(session)` 不修改磁盘文件，只在 API 响应里加：
+
+- `results[]`：每个量表的 `total / max / complete / band / items[]`；
+- `supportFlag`：GAD‑7 完整总分 ≥ 15，或 PHQ‑9 总分 ≥ 20，或 PHQ‑9 第 9 题 > 0 时为 true。只控制报告页显示支持提示，不是诊断。
+
+## REST API
+
+所有响应均为 JSON（除静态资源和 `export.md`）。出错时结构为：
+
+```json
+{ "error": { "code": "UPSTREAM_ERROR", "message": "诊断师的 API 调用失败：…", "retryable": true, "role": "examiner" } }
+```
+
+请求体上限 1.5 MB，带非空 body 时必须 `Content-Type: application/json`。
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/health` | `{ok:true,name,version,time}` |
+| `GET /api/meta` | 协议元信息（公开问题主题、量表参考带等）、provider 预设、`repositoryUrl` |
+| `GET /api/sessions` | 最近会话的 **summary**（不含逐字稿；含量表总分与参考带） |
+| `POST /api/sessions` | 创建会话，输入见下。返回 `{session}`（含派生字段） |
+| `POST /api/sessions/demo` | 创建离线回放会话，无 body |
+| `GET /api/sessions/:id` | 完整会话 + 派生字段 |
+| `POST /api/sessions/:id/advance` | 自动推进一步；body `{credentials?: {examiner?:{apiKey}, subject?:{apiKey}}}` |
+| `POST /api/sessions/:id/reply` | 人类来访者提交回答；`{text}` 或 `{score, note?}` |
+| `POST /api/sessions/:id/abort` | 提前结束；保留记录、不生成报告 |
+| `DELETE /api/sessions/:id` | 删除该会话的 JSON 文件 |
+| `GET /api/sessions/:id/export.md` | 下载自包含的 Markdown 报告（带 `Content-Disposition` 文件名） |
+| `POST /api/test-provider` | body `{provider:{kind,baseUrl,model,apiKey,presetId?}}`；发一个极短的 ping，返回 `latencyMs / reply` |
+
+### 创建会话示例
+
+```json
+{
+  "protocolId": "psaich-lite",
+  "style": "warm",
+  "scales": ["gad7", "phq9"],
+  "examiner": {
+    "kind": "openai",
+    "baseUrl": "https://api.openai.com/v1",
+    "model": "gpt-4o-mini",
+    "apiKey": "sk-…"
+  },
+  "subject": {
+    "kind": "ai",
+    "label": "My other model",
+    "provider": {
+      "kind": "openai",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "apiKey": "sk-…"
+    }
+  }
+}
+```
+
+人类来访者则传：
+
+```json
+{
+  "subject": { "kind": "human", "label": "碳基来客", "consent": true }
+}
+```
+
+缺少 `consent: true` 时服务端拒绝创建（HTTP 400 `CONSENT_REQUIRED`）。`apiKey`、`label` 等字段会被校验/规范化；未知的 provider kind 会被拒绝。`kind` 可取 `openai`（OpenAI-compatible）、`anthropic`（Messages API）、`gemini`（generateContent）。
+
+### 自己写客户端 / 嵌入
+
+```js
+import { createSession, advanceSession, replySession, decorateSession } from './src/engine.mjs';
+
+let s = createSession({
+  style: 'neutral',
+  scales: ['gad7'],
+  examiner: { kind: 'openai', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen3:8b' },
+  subject: { kind: 'ai', label: 'local', provider: { kind: 'openai', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen3:8b' } },
+});
+
+while (s.status === 'active') {
+  if (s.awaiting === 'subject' && s.subject.kind === 'human') {
+    s = replySession(s, { text: '我的回答' }); // 或 {score: 2, note: '…'}
+  } else {
+    s = await advanceSession(s, {
+      examiner: { apiKey: '' },
+      subject: { apiKey: '' },
+    });
+  }
+}
+console.log(decorateSession(s).results, s.report.markdown);
+```
+
+`advanceSession(session, credentials, deps)` 的 `deps` 可注入 `fetchImpl` 与 `timeoutMs`，方便测试/代理。它不改传入对象。服务端在 `createAppServer({dataDir, fetchImpl?, timeoutMs?})` 里注入持久化与锁；`server.store` 可访问。
+
+## 提供商适配器
+
+`src/providers.mjs` 的 `chat(provider, request, deps)` 是唯一的上游入口：
+
+```ts
+provider = { kind: 'openai' | 'anthropic' | 'gemini', baseUrl, model, apiKey?, presetId? }
+request  = { system?: string, messages: Array<{role:'user'|'assistant', content:string}>, maxTokens?: number }
+→ { text: string, usage: any, raw: any }
+```
+
+- **openai**：`POST {baseUrl}/chat/completions`，`Authorization: Bearer …`，发 `model/messages/stream:false/max_tokens`。如果 baseUrl 已是 `/chat/completions` 不会重复拼接。适配 OpenAI、DeepSeek、OpenRouter、Ollama、LM Studio、vLLM 以及任何兼容网关。若 `presetId === 'openrouter'` 会加 `X-Title: Silicon Couch`。
+- **anthropic**：`POST {baseUrl}/messages`，`x-api-key`、`anthropic-version: 2023-06-01`，`system` 独立，`max_tokens` 必填。
+- **gemini**：`POST {baseUrl}/models/{model}:generateContent`，`x-goog-api-key`；`contents` 的 assistant → model，`systemInstruction` 独立；会跳过带 `thought: true` 的 part。
+
+错误统一成 `ProviderError`：带 HTTP 状态、是否可重试、清除掉响应中的 API Key。服务层再包装成 `AppError` 并给出是 examiner 还是 subject 出错。超时默认 180 秒，可通过 `timeoutMs` 改。
+
+新增提供商：写一个与 `chatOpenAI` 同形的函数（接收 `provider, request, fetchImpl, timeoutMs`），在 `chat()` 里加一个 kind 分支，并在 `PROVIDER_KINDS` 和 UI 预设里加入它。现有测试文件 `tests/providers.test.mjs` 可以直接照抄一个本地 mock-server 测试。
+
+## 安全模型与注意
+
+- 本地单用户应用，默认 `HOST=127.0.0.1`。**没有账号认证或限流**；公开部署前必须补充。
+- 服务层要求 `Host` 属于允许列表（默认 `127.0.0.1 / localhost / ::1`，可加 `COUCH_ALLOWED_HOSTS`）；任何非 GET/HEAD/OPTIONS 请求若带 `Origin` 必须与 `Host` 同源，且 `Sec-Fetch-Site` 只能是 `same-origin` 或 `none`。这能挡住浏览器里的 DNS rebinding 读取与跨站表单 POST（例如终止会话）。无 Origin 的本地 CLI 客户端仍可使用。
+- `baseUrl` 由用户控制，服务端会向它发 POST；不要把它暴露给不可信用户，否则会变成 SSRF 面。
+- 所有 API 响应带 `Cache-Control: no-store`；页面带 CSP，禁止外部脚本；渲染 LLM 报告前先做 HTML escape，再解析有限 Markdown。
+- 日志不打印请求 body 或密钥。`ProviderError` 会把响应里的 key 替换为 `[redacted]`，并把常见 `sk-…` 形态替换为 `[redacted-key]`。
+- 会话 JSON 是明文。共享电脑上请使用界面删除，或者手动删 `data/sessions/`。没有云同步。
+- 会话文件在 API 层由 ID 白名单正则保护，静态文件目录做了路径穿越防护。
+
+## 前端
+
+`public/index.html` 是三个 `<section class="view">`：首页（含 intake 表单、历史、方法说明）、会话（侧栏 + 聊天）、报告（读数卡片 + 叙事 + 逐字稿）。路由是 hash：
+
+- `#/` 首页；
+- `#/session/<id>` 自动访谈或等待人类回答；
+- `#/report/<id>` 已完成会话的报告（未完成会重定向到会话）。
+
+`public/app.js` 无依赖、无构建。状态在上层 `state` 对象，事件通过 `data-action` 委托。API Key 仅存在 `sessionStorage`（勾选记住时另存 `localStorage`），不会发到会话文件。CSP 是 `script-src 'self'`，页面里没有内联脚本。
+
+## 测试与演示
+
+```bash
+npm test                   # node --test tests/，无需安装依赖
+node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
+```
+
+测试覆盖：`parseScaleScore` 的各种输入；GAD‑7 / PHQ‑9 边界与缺失；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；会话验证；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" role="img" aria-label="一张暖橘色的心理访谈躺椅">
+  <defs>
+    <linearGradient id="backGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e47752"/>
+      <stop offset="1" stop-color="#ce5834"/>
+    </linearGradient>
+    <linearGradient id="seatGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bd4828"/>
+      <stop offset="1" stop-color="#a73c20"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f0ba55" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f0ba55" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blobGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf6e8"/>
+      <stop offset="1" stop-color="#e9dfc8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- soft stage -->
+  <circle cx="336" cy="157" r="137" fill="#d6decd"/>
+  <circle cx="545" cy="95" r="62" fill="url(#lampGlow)"/>
+  <path d="M83 73h18M92 64v18" stroke="#d4552b" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M602 220h14M609 213v14" stroke="#315d4d" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="150" cy="50" r="4" fill="#d4552b" opacity=".7"/>
+  <circle cx="597" cy="143" r="3.5" fill="#1d1e19" opacity=".38"/>
+  <ellipse cx="340" cy="315" rx="258" ry="13" fill="#1d1e19" opacity=".10"/>
+
+  <!-- rug -->
+  <rect x="58" y="287" width="570" height="33" rx="16.5" fill="#e4d7be" stroke="#1d1e19" stroke-width="2.3"/>
+  <path d="M88 302h510" stroke="#cdbfa5" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="2 12"/>
+
+  <!-- floor lamp -->
+  <g>
+    <ellipse cx="559" cy="300" rx="39" ry="8" fill="#1d1e19"/>
+    <path d="M559 295V146" stroke="#1d1e19" stroke-width="5" stroke-linecap="round"/>
+    <path d="M527 149h64l-14-49h-36z" fill="#d9a63f" stroke="#1d1e19" stroke-width="2.7" stroke-linejoin="round"/>
+    <path d="M536 111h46" stroke="#f5d58c" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="559" cy="163" r="8" fill="#f5d58c" stroke="#1d1e19" stroke-width="2.3"/>
+  </g>
+
+  <!-- sofa legs -->
+  <path d="M177 276l-10 27M517 276l10 27" stroke="#1d1e19" stroke-width="10" stroke-linecap="round"/>
+  <path d="M177 276l-10 27M517 276l10 27" stroke="#6f4d31" stroke-width="5.5" stroke-linecap="round"/>
+
+  <!-- backrest -->
+  <rect x="150" y="94" width="382" height="166" rx="60" fill="url(#backGrad)" stroke="#1d1e19" stroke-width="3"/>
+  <path d="M238 104c-20 35-23 106-1 150M444 104c21 38 23 107 2 150" fill="none" stroke="#9f3d21" stroke-width="2.4" stroke-linecap="round" opacity=".72"/>
+  <path d="M277 108c-8 38-8 94 2 142M405 108c9 39 9 94-1 142" fill="none" stroke="#f29c7d" stroke-width="1.8" stroke-linecap="round" opacity=".54"/>
+  <circle cx="309" cy="128" r="3.6" fill="#84301a"/>
+  <circle cx="373" cy="128" r="3.6" fill="#84301a"/>
+
+  <!-- seat -->
+  <rect x="113" y="190" width="454" height="99" rx="33" fill="url(#seatGrad)" stroke="#1d1e19" stroke-width="3"/>
+  <path d="M144 222h392" stroke="#e78562" stroke-width="2.1" stroke-linecap="round" opacity=".5"/>
+  <path d="M160 266h358" stroke="#87341c" stroke-width="2.1" stroke-linecap="round" opacity=".55"/>
+
+  <!-- left armrest -->
+  <rect x="91" y="146" width="102" height="148" rx="46" fill="#da663f" stroke="#1d1e19" stroke-width="3"/>
+  <path d="M124 168c-8 28-6 76 2 102" fill="none" stroke="#f29c7d" stroke-width="2.1" stroke-linecap="round" opacity=".58"/>
+
+  <!-- right armrest -->
+  <rect x="487" y="146" width="102" height="148" rx="46" fill="#da663f" stroke="#1d1e19" stroke-width="3"/>
+  <path d="M558 168c8 28 6 76-2 102" fill="none" stroke="#f29c7d" stroke-width="2.1" stroke-linecap="round" opacity=".58"/>
+
+  <!-- throw pillow -->
+  <g transform="rotate(-10 206 221)">
+    <rect x="160" y="166" width="92" height="92" rx="20" fill="#315d4d" stroke="#1d1e19" stroke-width="3"/>
+    <path d="M180 195l56 28M236 195l-56 28M180 222l28-37 28 37" fill="none" stroke="#e7c56a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="208" cy="209" r="4" fill="#e7c56a"/>
+  </g>
+
+  <!-- seated little visitor -->
+  <g>
+    <ellipse cx="349" cy="262" rx="61" ry="10" fill="#632411" opacity=".35"/>
+    <path d="M299 252c-5-49 2-103 48-103s56 54 51 103c-1 10-13 15-49 15s-49-5-50-15z" fill="url(#blobGrad)" stroke="#1d1e19" stroke-width="3"/>
+    <path d="M326 197c4-5 10-5 14 0M361 197c4-5 10-5 14 0" fill="none" stroke="#1d1e19" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M343 217c4 3.4 9 3.4 13 0" fill="none" stroke="#1d1e19" stroke-width="2.7" stroke-linecap="round"/>
+    <circle cx="318" cy="219" r="7" fill="#d4552b" opacity=".34"/>
+    <circle cx="383" cy="219" r="7" fill="#d4552b" opacity=".34"/>
+    <path d="M324 116c1-15 13-24 26-24s25 9 26 24" fill="none" stroke="#1d1e19" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="350" cy="88" r="7" fill="#d4552b" stroke="#1d1e19" stroke-width="2.6"/>
+    <path d="M300 245c14 9 84 9 100 0" fill="none" stroke="#cfc3ab" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- tiny notebook on its lap -->
+    <g transform="rotate(6 349 242)">
+      <rect x="321" y="228" width="56" height="37" rx="4" fill="#f8e9b1" stroke="#1d1e19" stroke-width="2.4"/>
+      <path d="M333 239h30M333 247h22M333 255h26" stroke="#8c7f66" stroke-width="2" stroke-linecap="round"/>
+      <path d="M349 228v37" stroke="#c7af74" stroke-width="1.6"/>
+    </g>
+  </g>
+
+  <!-- tiny motion marks -->
+  <path d="M424 111c12-13 28-15 42-7M428 137c8-4 15-4 22 0" fill="none" stroke="#1d1e19" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>
+
+  <!-- grounded shadow line -->
+  <path d="M69 322h542" stroke="#1d1e19" stroke-width="1.4" stroke-linecap="round" opacity=".28"/>
+</svg>

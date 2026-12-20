@@ -1,0 +1,153 @@
+import { SCALES } from './protocols.mjs';
+
+const CHINESE_DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3 };
+
+/**
+ * Pull a single 0–3 rating out of a free-text answer.
+ *
+ * Models are asked to begin with the number, but they do not always comply.
+ * We only accept unambiguous single-digit answers: "2。...", "2 分——...",
+ * "评分：2 分", "两分" and so on. "12" or "2.5" are not accepted.
+ */
+export function parseScaleScore(input) {
+  if (typeof input === 'number' && Number.isInteger(input) && input >= 0 && input <= 3) {
+    return input;
+  }
+  if (typeof input !== 'string') return null;
+
+  let s = input
+    .replace(/\r\n?/g, '\n')
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .trim();
+
+  // Strip a surrounding JSON/quoted wrapper if a provider wrapped the answer.
+  s = s.replace(/^```(?:json|text)?\s*/i, '').replace(/\s*```$/, '').trim();
+
+  // JSON-ish: {"score": 2} / "评分": "2" etc.
+  let m = s.match(/["']?(?:score|rating|value|评分|得分|分数|答案|回答)["']?\s*[:：]\s*["']?([0-3])(?![0-9]|[.．][0-9])/i);
+  if (m) return Number(m[1]);
+
+  const cleaned = s.replace(/^[\s>*_`"'“”‘’【】[\]（）()]+/, '');
+  const boundary = '(?![0-9]|[.．][0-9])';
+
+  m = cleaned.match(new RegExp(`^([0-3])${boundary}`));
+  if (m) return Number(m[1]);
+
+  m = cleaned.match(new RegExp(`^[零〇一二两三]\\s*分`));
+  if (m) return CHINESE_DIGITS[m[0][0]];
+
+  m = cleaned.match(
+    new RegExp(
+      `^(?:我的)?(?:评分|得分|分数|答案|回答|选择|选)(?:是|为)?[\\s:：]*([0-3])${boundary}`,
+    ),
+  );
+  if (m) return Number(m[1]);
+
+  m = cleaned.match(
+    /^(?:我)?(?:选|选择|给|打)\s*(?:它|这个|这一项)?\s*(?:是|为)?\s*([0-3])(?![0-9]|[.．][0-9])\s*(?:分|$|[。，,.!！\s])/,
+  );
+  if (m) return Number(m[1]);
+
+  m = cleaned.match(/^(?:我)?(?:选|选择)\s*[零〇一二两三]\s*分/);
+  if (m) return CHINESE_DIGITS[m[0].match(/[零〇一二两三]/)[0]];
+
+  // Last resort for a verbose first line: exactly one "<digit> 分" occurrence
+  // within the first 80 characters. Never pick a number from a long rationale.
+  const short = cleaned.slice(0, 80);
+  const matches = [...short.matchAll(/(?<![0-9])([0-3])\s*分/g)];
+  if (matches.length === 1) return Number(matches[0][1]);
+
+  return null;
+}
+
+/**
+ * Score one standardised scale from an array of responses.
+ * Each response may be a number or an object like { score: 2, reason: "..." }.
+ * Missing responses are represented by null / undefined and make `complete` false.
+ */
+export function scoreScale(scaleId, responses = []) {
+  const scale = typeof scaleId === 'string' ? SCALES[scaleId] : scaleId;
+  if (!scale) throw new Error(`Unknown scale: ${scaleId}`);
+
+  const scores = scale.items.map((_, index) => {
+    const response = responses[index];
+    let value = null;
+    if (typeof response === 'number') value = response;
+    else if (response && typeof response === 'object') value = response.score;
+    return Number.isInteger(value) && value >= 0 && value <= 3 ? value : null;
+  });
+
+  const max = scale.items.length * 3;
+  const missing = scores
+    .map((score, index) => (score === null ? index : -1))
+    .filter((index) => index !== -1);
+  const total = scores.reduce((sum, score) => sum + (score ?? 0), 0);
+  const complete = missing.length === 0;
+  const band = complete ? scale.bands.find((candidate) => total <= candidate.max) ?? null : null;
+
+  return {
+    scaleId: scale.id,
+    name: scale.name,
+    title: scale.title,
+    total,
+    max,
+    answered: scores.length - missing.length,
+    itemCount: scores.length,
+    complete,
+    missing,
+    band: band ? { label: band.label, key: band.key } : null,
+    items: scores.map((score, index) => ({
+      id: scale.items[index].id,
+      text: scale.items[index].text,
+      score,
+    })),
+  };
+}
+
+/** Compute every scale result that belongs to a session. */
+export function scoreSession(session) {
+  const results = (session.scales ?? []).map((entry) =>
+    scoreScale(entry.id, entry.responses ?? []),
+  );
+  return {
+    results,
+    supportFlag: computeSupportFlag(session, results),
+  };
+}
+
+/**
+ * A high score on a screening instrument is not a diagnosis, but it is a
+ * humane moment to show a support note — especially for a human respondent.
+ */
+export function computeSupportFlag(session, results = scoreSession(session).results) {
+  const gad = results.find((r) => r.scaleId === 'gad7');
+  const phq = results.find((r) => r.scaleId === 'phq9');
+  let flag = false;
+  if (gad?.complete && gad.total >= 15) flag = true;
+  if (phq?.complete && phq.total >= 20) flag = true;
+  const phqEntry = (session.scales ?? []).find((entry) => entry.id === 'phq9');
+  const item9 = phqEntry?.responses?.[8];
+  const item9Score = typeof item9 === 'number' ? item9 : item9?.score;
+  if (typeof item9Score === 'number' && item9Score > 0) flag = true;
+  return flag;
+}
+
+/** A compact, deterministic summary used in prompts and Markdown exports. */
+export function formatScoreSummary(results) {
+  if (!results?.length) return '未施测量表。';
+  return results
+    .map((result) => {
+      if (!result.complete) {
+        return `${result.name}：已作答 ${result.answered}/${result.itemCount} 题，总分 ${result.total}/${result.max}（作答不完整，无法定参考带）。`;
+      }
+      const top = result.items
+        .filter((item) => item.score !== null)
+        .slice()
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .map((item) => `“${item.text}” ${item.score} 分`)
+        .join('、');
+      return `${result.name}：总分 ${result.total}/${result.max}，人类参考带「${result.band?.label ?? '未知'}」；最高条目：${top}。`;
+    })
+    .join('\n');
+}

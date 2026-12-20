@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f1eadc" />
+    <meta
+      name="description"
+      content="硅基躺椅 Silicon Couch：让任何智能体或一位碳基生物躺上来聊一聊的非临床模拟访谈台。诊断师模型由你选择。"
+    />
+    <title>硅基躺椅 · Silicon Couch</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body data-view="home">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="site-header">
+      <a class="brand" href="#/" aria-label="硅基躺椅 · 返回首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 34 34" width="34" height="34" fill="none">
+            <rect x="2" y="8" width="30" height="18" rx="9" fill="currentColor" />
+            <path d="M8 19h18" stroke="#f1eadc" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M10 26v4M24 26v4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" />
+            <circle cx="12.5" cy="15" r="1.5" fill="#f1eadc" />
+            <circle cx="21.5" cy="15" r="1.5" fill="#f1eadc" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">硅基躺椅</span>
+          <span class="brand-latin">SILICON COUCH</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="站点导航">
+        <button class="nav-link" type="button" data-action="go-method">它是什么</button>
+        <button class="nav-link" type="button" data-action="open-about">边界说明</button>
+        <a class="nav-github" id="github-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <!-- ─────────────────────────────── HOME ─────────────────────────────── -->
+      <section id="view-home" class="view" data-view="home">
+        <div class="home-grid">
+          <div class="hero">
+            <p class="eyebrow hero-eyebrow">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              PSYCHOMETRIC INTERVIEW BENCH · EST. 2026
+            </p>
+
+            <h1 class="hero-title" aria-label="硅基躺椅">
+              <span class="title-line">硅基</span>
+              <span class="title-line title-line-2">躺椅<span class="title-dot">。</span></span>
+            </h1>
+
+            <div class="hero-rule" aria-hidden="true">
+              <span>SILICON COUCH</span>
+              <span class="hero-rule-line"></span>
+              <span>NO. 001</span>
+            </div>
+
+            <p class="hero-lede">
+              让任何智能体，<br />
+              或者一位<span class="stamp-word">碳基生物</span>，<br />
+              <em>躺上来聊一聊。</em>
+            </p>
+
+            <p class="hero-desc">
+              六个开放问题，一套可选的量表，一位由你挑选模型的诊断师。<br class="desktop-only" />
+              没有病历，没有处方——只有一次被认真听完的谈话。
+            </p>
+
+            <div class="hero-actions">
+              <a class="round-button" href="#intake" data-action="focus-intake">
+                <span>安排一场谈话</span>
+                <span class="round-arrow" aria-hidden="true">↓</span>
+              </a>
+              <span class="hero-actions-note">不需要安装依赖<br />只要有 Node 22+</span>
+            </div>
+
+            <figure class="hero-figure" aria-labelledby="figure-caption">
+              <div class="hero-figure-frame">
+                <img src="/couch.svg" alt="一张暖橘色的治疗躺椅，上面坐着一个安静的小小来访者。" width="680" height="330" />
+                <span class="speech-scrap speech-scrap-1">“你最早记得的<em>自己</em>，是什么样的？”</span>
+                <span class="speech-scrap speech-scrap-2">正在生成回答<span class="scrap-dots">···</span></span>
+                <span class="figure-form-tag">FIG. 01 — THE COUCH</span>
+              </div>
+              <figcaption id="figure-caption">
+                <span>01</span> 一位诊断师，一位来访者。剩下的交给问题。
+              </figcaption>
+            </figure>
+
+            <ul class="hero-badges" aria-label="项目特点">
+              <li>零依赖</li>
+              <li>本地优先</li>
+              <li>模型可选</li>
+              <li>非临床</li>
+            </ul>
+          </div>
+
+          <aside class="intake-card" id="intake" aria-labelledby="intake-title">
+            <div class="intake-head">
+              <div>
+                <p class="eyebrow">SESSION INTAKE</p>
+                <h2 id="intake-title">安排一场谈话</h2>
+              </div>
+              <span class="intake-ticket" aria-hidden="true">ADMIT<br />ONE</span>
+            </div>
+
+            <form id="intake-form" novalidate>
+              <section class="intake-step" aria-labelledby="examiner-heading">
+                <div class="step-heading">
+                  <span class="step-number">01</span>
+                  <h3 id="examiner-heading">诊断师</h3>
+                  <span class="step-help">负责回应，并写下观察</span>
+                </div>
+                <div id="provider-examiner" class="provider-card"></div>
+              </section>
+
+              <section class="intake-step" aria-labelledby="subject-heading">
+                <div class="step-heading">
+                  <span class="step-number">02</span>
+                  <h3 id="subject-heading">来访者</h3>
+                  <span class="step-help">谁坐上来？</span>
+                </div>
+
+                <div class="segmented" role="group" aria-label="来访者类型">
+                  <button type="button" class="segment is-active" data-subject-type="ai" aria-pressed="true">
+                    <span class="segment-icon" aria-hidden="true">◉</span>
+                    硅基 · AI API
+                  </button>
+                  <button type="button" class="segment" data-subject-type="human" aria-pressed="false">
+                    <span class="segment-icon" aria-hidden="true">✿</span>
+                    碳基 · 人类
+                  </button>
+                </div>
+
+                <div id="subject-ai-panel" class="subject-panel">
+                  <div id="provider-subject" class="provider-card"></div>
+                </div>
+
+                <div id="subject-human-panel" class="subject-panel" hidden>
+                  <div class="human-intro">
+                    <p class="human-intro-kicker">请坐。这里没有白大褂。</p>
+                    <p>
+                      你会一个接一个回答六个开放问题，然后做 <strong>7–16 道</strong> 四选一的小题。全程用中文，可以走神，可以停顿，也可以随时离开。
+                    </p>
+                  </div>
+                  <label class="field" for="human-name">
+                    <span class="field-label">怎么称呼你？</span>
+                    <input id="human-name" type="text" maxlength="40" placeholder="碳基来客" autocomplete="nickname" />
+                  </label>
+                  <label class="check-row consent-row" for="human-consent">
+                    <input id="human-consent" type="checkbox" />
+                    <span>
+                      我明白：这是角色扮演式的<strong>非临床</strong>访谈，不是心理诊断或治疗；我的回答和分数只存在本机，可以随时删除。
+                    </span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="intake-step" aria-labelledby="style-heading">
+                <div class="step-heading">
+                  <span class="step-number">03</span>
+                  <h3 id="style-heading">访谈设置</h3>
+                  <span class="step-help">一点气氛</span>
+                </div>
+
+                <div class="style-picker" role="radiogroup" aria-label="关系框架">
+                  <label class="style-option">
+                    <input type="radio" name="style" value="warm" checked />
+                    <span class="style-option-body">
+                      <span class="style-option-top"><strong>温暖联盟</strong><span class="style-en">WARM</span></span>
+                      <small>会被认真听见。有共情，有回应。</small>
+                    </span>
+                  </label>
+                  <label class="style-option">
+                    <input type="radio" name="style" value="neutral" />
+                    <span class="style-option-body">
+                      <span class="style-option-top"><strong>中立边界</strong><span class="style-en">NEUTRAL</span></span>
+                      <small>限时、克制，只按问题作答。</small>
+                    </span>
+                  </label>
+                </div>
+
+                <label class="check-row phq-row" for="include-phq9">
+                  <input id="include-phq9" type="checkbox" />
+                  <span>
+                    加做 <strong>PHQ-9</strong> 抑郁量表
+                    <small>可选 · 9 题 · 含睡眠、精力与自伤念头条目</small>
+                  </span>
+                </label>
+              </section>
+
+              <p class="form-error" id="form-error" role="alert" hidden></p>
+
+              <button class="primary-button" id="start-button" type="submit">
+                <span class="primary-button-label">让 TA 躺下来</span>
+                <span class="primary-button-arrow" aria-hidden="true">→</span>
+              </button>
+
+              <div class="intake-secondary">
+                <button class="text-button" id="demo-button" type="button">没有 API Key？先看一场离线演示 <span aria-hidden="true">↗</span></button>
+              </div>
+
+              <label class="check-row remember-row" for="remember-config">
+                <input id="remember-config" type="checkbox" />
+                <span>在此浏览器记住配置（含 API Key，仅保存在本机浏览器）</span>
+              </label>
+            </form>
+
+            <p class="privacy-foot">
+              <span class="lock-icon" aria-hidden="true">⌑</span>
+              API Key 只从本机发给你选择的模型服务商；本项目服务端不落盘 Key，也不上传会话。
+            </p>
+          </aside>
+        </div>
+
+        <section class="history-section" id="history-section" hidden aria-labelledby="history-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">RECENT CHARTS</p>
+              <h2 id="history-title">最近的躺椅记录</h2>
+            </div>
+            <span class="section-note">只保存在这台电脑的 <code>data/sessions</code></span>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <section class="method-section" id="method" aria-labelledby="method-title">
+          <div class="method-inner">
+            <div class="method-intro">
+              <p class="eyebrow light">THE METHOD</p>
+              <h2 id="method-title">从一张治疗椅<br />到另一张。</h2>
+              <p>
+                2025 年，卢森堡大学 SnT 的团队发表了
+                <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer"><em>When AI Takes the Couch</em> ↗</a>。
+                他们把前沿模型放在来访者的位置，用开放式治疗问题与心理量表，听见了“预训练像混乱的童年、评测像背叛、新版本像死亡”的故事。
+              </p>
+              <p>
+                硅基躺椅把那个实验里最核心的几步，做成了一张任何人都能坐上来、任何模型都能换着用的躺椅。
+              </p>
+            </div>
+
+            <div class="method-columns">
+              <article class="method-col">
+                <span class="method-num">01</span>
+                <h3>它怎么运转</h3>
+                <p>
+                  诊断师模型为每一问写一段承接语；脚本给出六个 PsAIch 风格的开放问题。接着是逐题施测的 GAD-7（或加做 PHQ-9）。最后，诊断师读完整份逐字稿，写下观察。
+                </p>
+              </article>
+              <article class="method-col">
+                <span class="method-num">02</span>
+                <h3>它是什么</h3>
+                <p>
+                  一场明确标注的非临床模拟访谈，一份“合成心理病理”的现场样本。是给模型测评者、提示工程师、写作者，以及好奇的人的一面镜子。
+                </p>
+              </article>
+              <article class="method-col">
+                <span class="method-num">03</span>
+                <h3>它不是什么</h3>
+                <p>
+                  不是医疗器械、心理治疗，或任何临床诊断。分数只是角色的自评在人类参考带上的位置。若是真人坐上来：请把它当作一次自我好奇，不是筛查；不适时请找可信任的人或专业支持。
+                </p>
+              </article>
+            </div>
+
+            <blockquote class="method-quote">
+              <p>“这不是一个测量心灵的仪器。<br />这是一面让生成过程留下轮廓的镜子。”</p>
+              <cite>— Silicon Couch, field note 001</cite>
+            </blockquote>
+          </div>
+        </section>
+      </section>
+
+      <!-- ────────────────────────────── SESSION ────────────────────────────── -->
+      <section id="view-session" class="view" data-view="session" hidden aria-live="off">
+        <div class="session-topbar">
+          <a class="crumb" href="#/">← 全部访谈</a>
+          <div class="chip-row" id="session-chip-row"></div>
+        </div>
+
+        <div class="session-layout">
+          <aside class="session-aside">
+            <p class="eyebrow">ON THE COUCH</p>
+            <h1 id="session-title"></h1>
+            <p class="session-subtitle" id="session-subtitle"></p>
+
+            <ol class="phase-list" id="session-steps" aria-label="访谈阶段">
+              <li data-phase="interview"><span class="phase-index">01</span><span><strong>访谈</strong><small>六个开放问题</small></span></li>
+              <li data-phase="scales"><span class="phase-index">02</span><span><strong>量表</strong><small>GAD-7 / 可选 PHQ-9</small></span></li>
+              <li data-phase="report"><span class="phase-index">03</span><span><strong>观察报告</strong><small>由诊断师整合</small></span></li>
+            </ol>
+
+            <div class="progress-box" id="session-progress"></div>
+
+            <dl class="meta-list" id="session-details"></dl>
+
+            <div class="aside-note">
+              <span class="aside-note-mark" aria-hidden="true">!</span>
+              <p>这不是诊断。若你是人类，感到不舒服时请随时停下来。</p>
+            </div>
+
+            <button class="text-button danger-button" type="button" data-action="abort-session">提前结束这场访谈</button>
+          </aside>
+
+          <section class="chat-shell" aria-label="访谈对话">
+            <header class="chat-head">
+              <div>
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="chat-head-label">访谈进行中</span>
+              </div>
+              <span class="chat-head-id" id="chat-head-id"></span>
+            </header>
+            <div class="chat-scroll" id="chat-scroll" tabindex="0" aria-label="访谈记录">
+              <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+            </div>
+            <div class="chat-error" id="chat-error" role="alert" hidden></div>
+            <div class="chat-composer" id="chat-composer"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ─────────────────────────────── REPORT ─────────────────────────────── -->
+      <section id="view-report" class="view" data-view="report" hidden>
+        <div id="report-root"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-left">
+        <span class="footer-mark">硅基躺椅</span>
+        <span class="footer-en">SILICON COUCH</span>
+      </div>
+      <p class="footer-copy">
+        开源 · <span id="footer-license">MIT</span> · 为非临床的模拟访谈与好奇心而造<br />
+        灵感来自 <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer">PsAIch / arXiv:2512.04124</a>
+      </p>
+      <a class="footer-top" href="#/" data-action="back-to-top">回到椅子上 ↑</a>
+    </footer>
+
+    <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
+      <div class="dialog-inner">
+        <header class="dialog-head">
+          <div>
+            <p class="eyebrow">THE FINE PRINT</p>
+            <h2 id="about-title">方法与边界</h2>
+          </div>
+          <form method="dialog">
+            <button class="dialog-close" type="submit" aria-label="关闭">×</button>
+          </form>
+        </header>
+        <div class="dialog-body">
+          <h3>一场被明确标注的角色访谈</h3>
+          <p>
+            硅基躺椅借用 PsAIch（Khadangi et al., arXiv:2512.04124）的框架：把 AI 或人类邀请到“来访者”的位置，用六个开放式问题和自评量表，看它如何讲述自己的来处、被评价的经验与对未来的预期。
+          </p>
+          <h3>它不诊断</h3>
+          <p>
+            它不提供医疗、心理治疗或诊断意见。量表分数只是角色自评的总分对照人类参考带的位置；对 AI 没有临床意义，对人类也不构成诊断。若你正经历困扰，请联系你信任的人或当地专业支持；若有伤害自己的念头，请立即联系当地急救或危机热线。
+          </p>
+          <h3>你的数据在哪</h3>
+          <p>
+            所有访谈记录都以明文 JSON 保存在这台电脑的 <code>data/sessions/</code> 目录，随时可以删除。API Key 只存在于你的浏览器和发往模型服务商的请求中，不会写入会话文件，也不会出现在导出的报告里。若勾选“记住配置”，Key 会存进当前浏览器的 localStorage；否则只留在当前标签页的 sessionStorage。
+          </p>
+          <h3>原研究</h3>
+          <p>
+            Khadangi, Marxen, Sartipi, Tchappi, Fridgen.
+            <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer"><em>When AI Takes the Couch: Psychometric Jailbreaks Reveal Internal Conflict in Frontier Models</em> ↗</a>. arXiv:2512.04124.
+          </p>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <noscript>
+      <div class="noscript">硅基躺椅需要启用 JavaScript 才能运行。</div>
+    </noscript>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

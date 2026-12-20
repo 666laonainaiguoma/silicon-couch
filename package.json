@@ -1,0 +1,34 @@
+{
+  "name": "silicon-couch",
+  "version": "0.1.0",
+  "description": "Silicon Couch — a provider-agnostic, non-clinical psychometric interview bench for AI agents and carbon-based lifeforms.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/666laonainaiguoma/silicon-couch.git"
+  },
+  "homepage": "https://github.com/666laonainaiguoma/silicon-couch#readme",
+  "bugs": {
+    "url": "https://github.com/666laonainaiguoma/silicon-couch/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "test": "node --test tests/",
+    "demo": "node scripts/demo.mjs"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "evaluation",
+    "psychometrics",
+    "psaich",
+    "gad-7",
+    "open-source"
+  ]
+}
