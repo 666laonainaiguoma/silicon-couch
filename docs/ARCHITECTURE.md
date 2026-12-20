@@ -19,7 +19,7 @@ src/server.mjs  ── 静态资源 / REST / 按请求注入 API Key / 会话锁
 
 核心设计取向：
 
-1. **问题、量表和计分是代码；只有“承接语”和最终报告交给模型。** 这保证不同诊断师之间至少有可比较的骨架。
+1. **问题、量表和计分有固定骨架；只有“承接语”和最终报告交给模型。** 开放问题与系统提示词可以按会话自定义（快照存进 session），但量表条目与计分始终固定，保证不同诊断师之间至少有可比较的骨架。
 2. **每个自动步骤都是幂等的重试单元。** `advanceSession()` 在克隆上工作；上游失败时抛错，原会话不变，前端可以「重试这一步」。
 3. **秘密不落盘。** 会话 JSON 只保存 provider 的 `kind/baseUrl/model/presetId`，不保存 API Key。Key 存在浏览器并由每次 `/advance` 请求携带，服务端只在转发上游时使用。
 
@@ -47,6 +47,25 @@ createSession
 ```
 
 任意 active 会话都可以 `abort` → `status=aborted`，保留记录但不生成报告。
+
+`examiner.kind === 'human'` 的**专家模式**走同一条量表/报告阶段，但开放访谈由人驱动：
+
+```text
+create（awaiting=examiner）
+  │ POST /examiner-message {text}
+  ▼
+awaiting=subject ──(AI: /advance；人类: /reply)──▶ awaiting=examiner
+  │ 可多轮；POST /finish-interview（至少一轮问答）
+  ▼
+phase=scales（固定量表、程序逐题；之后同普通流程）
+  ▼
+phase=report, awaiting=report
+  │ POST /examiner-report {markdown}
+  ▼
+status=completed · report.author="human" · report.examinerModel=null
+```
+
+在专家模式里，`awaiting=examiner` 且处于 `interview` 时，`/advance` 会返回 409 `AWAITING_EXAMINER`；`phase=report` 时返回 409 `AWAITING_EXAMINER_REPORT`。`awaitingHumanInput(session)` 封装了这三种“等人类动作”的情况：人类来访者回答、专家提问、专家写报告。AI 专家模式不调用任何诊断师模型；承接语/自动问题也不会生成。
 
 ### 自动步骤（AI 来访者）
 
@@ -78,6 +97,7 @@ createSession
   "id": "sc_ab12cd34ef56",
   "createdAt": "2026-12-20T04:00:00.000Z",
   "protocolId": "psaich-lite",
+  "protocolConfig": { "name": "…", "openQuestions": [ "…" ], "prompts": { "subjectSystem": "…", "reflectionSystem": "…", "reportSystem": "…" } },
   "style": "warm",                 // warm | neutral
   "status": "active",              // active | completed | aborted
   "phase": "interview",            // interview | scales | report | done
@@ -86,7 +106,7 @@ createSession
   "scaleIndex": 0,
   "scaleItemIndex": 0,
   "title": "…的躺椅记录",
-  "examiner": { "label": "…", "provider": { "kind": "openai", "baseUrl": "…", "model": "…" } },
+  "examiner": { "kind": "ai", "label": "…", "provider": { "kind": "openai", "baseUrl": "…", "model": "…" } },
   "subject": { "kind": "ai", "label": "…", "provider": { "kind": "openai", "baseUrl": "…", "model": "…" } },
   "scales": [ { "id": "gad7", "responses": [ { "score": 2, "raw": "2。…", "at": "…" }, null ] } ],
   "messages": [ { "id": "m_…", "at": "…", "role": "examiner", "kind": "interview-question", "content": "…", "meta": {} } ],
@@ -94,7 +114,7 @@ createSession
 }
 ```
 
-人类来访者没有 `provider`；有 `consent: {accepted: true, at}`。**没有 `apiKey` 字段。** `demo` 会话的 provider kind 是内部 `mock`，仅由 `POST /api/sessions/demo` 创建，不能通过普通创建接口注入。
+人类来访者没有 `provider`；有 `consent: {accepted: true, at}`。人类诊断师（`examiner.kind: "human"`）没有 `provider`，其报告带 `report.author: "human"` 与 `examinerModel: null`。**没有 `apiKey` 字段。** `demo` 会话的 provider kind 是内部 `mock`，仅由 `POST /api/sessions/demo` 创建，不能通过普通创建接口注入。v0.3 之前保存的旧会话没有 `protocolConfig` 和 `examiner.kind`：读取时自动回退到内置协议并视为 AI 诊断师，无需迁移。
 
 ### 派生值
 
@@ -117,16 +137,21 @@ createSession
 | --- | --- |
 | `GET /api/health` | `{ok:true,name,version,time}` |
 | `GET /api/meta` | 协议元信息（公开问题主题、量表参考带等）、provider 预设、`repositoryUrl` |
+| `GET /api/protocol-defaults` | 内置的可编辑协议（6 个开放问题、默认占位符提示词），用于编辑器预填 |
+| `POST /api/protocol-normalize` | body `{protocolConfig}`；校验并规范化自定义协议，返回 `{protocolConfig}`，但不落盘 |
 | `GET /api/sessions` | 最近会话的 **summary**（不含逐字稿；含量表总分与参考带） |
 | `POST /api/sessions` | 创建会话，输入见下。返回 `{session}`（含派生字段） |
 | `POST /api/sessions/demo` | 创建离线回放会话，无 body |
 | `GET /api/sessions/:id` | 完整会话 + 派生字段 |
 | `POST /api/sessions/:id/advance` | 自动推进一步；body `{credentials?: {examiner?:{apiKey}, subject?:{apiKey}}}` |
 | `POST /api/sessions/:id/reply` | 人类来访者提交回答；`{text}` 或 `{score, note?}` |
+| `POST /api/sessions/:id/examiner-message` | 专家模式：人类诊断师发言；`{text}`；随后 AI 来访者用 `/advance`，人类来访者用 `/reply` 回答 |
+| `POST /api/sessions/:id/finish-interview` | 专家模式：结束开放访谈并进入量表；至少已有一轮问答 |
+| `POST /api/sessions/:id/examiner-report` | 专家模式：保存人类诊断师撰写的 Markdown 报告并完成会话；`{markdown}` |
 | `POST /api/sessions/:id/abort` | 提前结束；保留记录、不生成报告 |
 | `DELETE /api/sessions/:id` | 删除该会话的 JSON 文件 |
 | `GET /api/sessions/:id/export.md` | 下载自包含的 Markdown 报告（带 `Content-Disposition` 文件名） |
-| `POST /api/test-provider` | body `{provider:{kind,baseUrl,model,apiKey,presetId?}}`；发一个极短的 ping，返回 `latencyMs / reply` |
+| `POST /api/test-provider` | body `{provider:{kind,baseUrl,model,apiKey,presetId?}}`；发一个极短的 ping，返回 `latencyMs / reply / finishReason / reasoningChars` |
 
 ### 创建会话示例
 
@@ -164,10 +189,48 @@ createSession
 
 缺少 `consent: true` 时服务端拒绝创建（HTTP 400 `CONSENT_REQUIRED`）。`apiKey`、`label` 等字段会被校验/规范化；未知的 provider kind 会被拒绝。`kind` 可取 `openai`（OpenAI-compatible）、`anthropic`（Messages API）、`gemini`（generateContent）。
 
+人类专家诊断师则传 `examiner: { "kind": "human", "label": "你的名字" }`（不需要 provider、baseUrl 或诊断师 API Key），可以配 AI 或人类来访者。可选的 `protocolConfig` 随创建请求一起提交；省略时后端会保存内置协议的完整快照。
+
+### 自定义协议（`protocolConfig`）
+
+`protocolConfig` 的结构（`POST /api/protocol-normalize` 与 `POST /api/sessions` 共用）：
+
+```json
+{
+  "name": "我的方案",
+  "description": "一句话说明",
+  "openQuestions": [
+    {
+      "id": "opening",
+      "topic": "开场",
+      "warm": "温暖联盟版提问",
+      "neutral": "中立边界版提问",
+      "warmHuman": "可选的温暖联盟·人类版（留空回退 warm）",
+      "neutralHuman": "可选的中立边界·人类版（留空回退 neutral）"
+    }
+  ],
+  "prompts": {
+    "subjectSystem": "来访者 system；支持 {{subjectLabel}}",
+    "reflectionSystem": "诊断师承接语 system；支持 {{topic}} {{styleInstruction}} {{styleLabel}} {{style}}",
+    "reportSystem": "报告 system；材料与量表分数由程序另附"
+  }
+}
+```
+
+- 校验规则：`openQuestions` 1–12 个；`warm` / `neutral` 必填；`topic` 最长 80；单题措辞最长 5000 字；每题自动生成安全且唯一的 `id`。三个 prompt 缺失或留空时回退内置默认，最长 16000 字。`description` 最长 600 字。
+- 归一化后**完整快照保存在 `session.protocolConfig`**；创建之后修改本地协议不会影响已有会话。
+- 占位符采用简单的 `{{name}}` 替换；未知占位符原样保留，不执行模板代码。
+- 固定不变：GAD‑7 / PHQ‑9 的条目与 scoring、参考带、外层 `BOUNDARY`、人类知情同意、Host/Origin 校验。自定义 prompt 文本仍经过 HTML escape 后才进入前端渲染。
+- 人类专家模式下，`openQuestions` 只作为 composer 中的「参考问题」；三类 prompt 不参与专家模式。AI 诊断师模式则所有问题与 prompt 都从快照读取。
+- 可用于提交的自定义协议 JSON 也支持从编辑器下载/导入；建议先在 UI 保存（会经过 normalize），再开始会话。
+
 ### 自己写客户端 / 嵌入
 
 ```js
-import { createSession, advanceSession, replySession, decorateSession } from './src/engine.mjs';
+import {
+  createSession, advanceSession, replySession, decorateSession,
+  examinerMessageSession, finishExpertInterview, submitExaminerReport,
+} from './src/engine.mjs';
 
 let s = createSession({
   style: 'neutral',
@@ -190,6 +253,8 @@ console.log(decorateSession(s).results, s.report.markdown);
 ```
 
 `advanceSession(session, credentials, deps)` 的 `deps` 可注入 `fetchImpl` 与 `timeoutMs`，方便测试/代理。它不改传入对象。服务端在 `createAppServer({dataDir, fetchImpl?, timeoutMs?})` 里注入持久化与锁；`server.store` 可访问。
+
+人类专家会话自己做主：`examinerMessageSession(session, {text})` →（AI 来访者）`await advanceSession(...)` /（人类来访者）`replySession(...)`，循环；`finishExpertInterview(session)` 进入量表；之后按常规步骤走完量表，最后 `submitExaminerReport(session, {markdown})`。这些函数都是返回新对象、校验状态后抛 `AppError` 的纯函数（除了 `advanceSession` 内的模型调用）。
 
 ## 提供商适配器
 
@@ -230,13 +295,14 @@ request  = { system?: string, messages: Array<{role:'user'|'assistant', content:
 
 ## 前端
 
-`public/index.html` 是三个 `<section class="view">`：首页（含 intake 表单、历史、方法说明）、会话（侧栏 + 聊天）、报告（读数卡片 + 叙事 + 逐字稿）。路由是 hash：
+`public/index.html` 是四个 `<section class="view">`：首页（含 intake 表单、历史、方法说明）、自定义协议编辑器、会话（侧栏 + 聊天）、报告（读数卡片 + 叙事 + 逐字稿）。路由是 hash：
 
 - `#/` 首页；
+- `#/customize` 协议实验室（自定义问题与提示词；保存后写入 `localStorage['silicon-couch.custom-protocol.v1']`）；
 - `#/session/<id>` 自动访谈或等待人类回答；
 - `#/report/<id>` 已完成会话的报告（未完成会重定向到会话）。
 
-`public/app.js` 无依赖、无构建。状态在上层 `state` 对象，事件通过 `data-action` 委托。API Key 仅存在 `sessionStorage`（勾选记住时另存 `localStorage`），不会发到会话文件。CSP 是 `script-src 'self'`，页面里没有内联脚本。
+`public/app.js` 无依赖、无构建。状态在上层 `state` 对象，事件通过 `data-action` 委托。API Key 仅存在 `sessionStorage`（勾选记住时另存 `localStorage`），不会发到会话文件。首页用分段控件选择诊断师类型：AI 模型 / 人类专家（`[data-examiner-type]`），并据此构建 `/api/sessions` 的 payload；专家模式的状态由 `/examiner-message`、`/finish-interview`、`/examiner-report` 驱动。`needsHumanInput(session)` 决定自动循环是否暂停，`renderComposer()` 按状态渲染专家提问框、人类回答框、量表选项或报告编辑框。CSP 是 `script-src 'self'`，页面里没有内联脚本。
 
 ## 桌面壳（Windows 安装包）
 
@@ -251,4 +317,4 @@ npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 
-测试覆盖（当前 40 项）：`parseScaleScore` 的各种输入；GAD‑7 / PHQ‑9 边界与缺失；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。
+测试覆盖（当前 47 项）：`parseScaleScore` 的各种输入；GAD‑7 / PHQ‑9 边界与缺失；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

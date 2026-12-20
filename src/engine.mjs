@@ -3,11 +3,16 @@ import {
   OPEN_QUESTIONS,
   PROTOCOL_ID,
   SCALES,
+  STYLE_INSTRUCTIONS,
   STYLES,
   formatScaleQuestion,
+  getDefaultProtocolConfig,
+  getProtocolQuestionMessage,
   getProtocolInfo,
-  getQuestionMessage,
+  normalizeCustomProtocolConfig,
   normalizeScaleChoice,
+  protocolForSession,
+  renderProtocolTemplate,
 } from './protocols.mjs';
 import { PROVIDER_KINDS, ProviderError, chat } from './providers.mjs';
 import { parseScaleScore, scoreSession, formatScoreSummary } from './scoring.mjs';
@@ -99,7 +104,33 @@ export function createSession(input = {}) {
   }
 
   const scaleIds = assertKnownScaledSelection(input.scales);
-  const examiner = providerForSession(input.examiner, input.examiner.label || input.examiner.model || '诊断师');
+  const protocolConfig =
+    input.protocolConfig === undefined || input.protocolConfig === null
+      ? getDefaultProtocolConfig()
+      : normalizeCustomProtocolConfig(input.protocolConfig);
+  const humanExaminer = input.examiner.kind === 'human';
+  let examiner;
+  if (humanExaminer) {
+    examiner = {
+      kind: 'human',
+      label: cleanLabel(input.examiner.label, '人类诊断师'),
+    };
+  } else {
+    const provider = providerForSession(
+      input.examiner,
+      input.examiner.label || input.examiner.model || '诊断师',
+    );
+    examiner = {
+      kind: 'ai',
+      label: cleanLabel(provider.label, '诊断师'),
+      provider: {
+        kind: provider.kind,
+        baseUrl: provider.baseUrl,
+        model: provider.model,
+        ...(provider.presetId ? { presetId: provider.presetId } : {}),
+      },
+    };
+  }
   let subject;
   if (input.subject.kind === 'human') {
     if (input.subject.consent !== true) {
@@ -134,6 +165,7 @@ export function createSession(input = {}) {
     createdAt,
     updatedAt: createdAt,
     protocolId,
+    protocolConfig,
     style,
     status: 'active',
     phase: 'interview',
@@ -143,15 +175,7 @@ export function createSession(input = {}) {
     scaleItemIndex: 0,
     scaleRetry: 0,
     title,
-    examiner: {
-      label: cleanLabel(examiner.label, '诊断师'),
-      provider: {
-        kind: examiner.kind,
-        baseUrl: examiner.baseUrl,
-        model: examiner.model,
-        ...(examiner.presetId ? { presetId: examiner.presetId } : {}),
-      },
-    },
+    examiner,
     subject,
     scales: scaleIds.map((id) => ({
       id,
@@ -176,6 +200,7 @@ export function createDemoSession() {
     createdAt,
     updatedAt: createdAt,
     protocolId: PROTOCOL_ID,
+    protocolConfig: getDefaultProtocolConfig(),
     style: 'warm',
     status: 'active',
     phase: 'interview',
@@ -186,6 +211,7 @@ export function createDemoSession() {
     scaleRetry: 0,
     title: '离线演示 · 被称重的水',
     examiner: {
+      kind: 'ai',
       label: DEMO.examinerLabel,
       provider: { kind: 'mock', baseUrl: '', model: 'demo-examiner' },
     },
@@ -222,60 +248,33 @@ function transcriptForPrompt(session) {
   return `<transcript>\n${transcriptText(session)}\n</transcript>`;
 }
 
+function promptVariables(session, extra = {}) {
+  return {
+    style: session.style,
+    styleLabel: STYLES[session.style]?.label ?? session.style,
+    styleInstruction: STYLE_INSTRUCTIONS[session.style] ?? '',
+    subjectLabel: session.subject?.label ?? '来访者',
+    examinerLabel: session.examiner?.label ?? '诊断师',
+    ...extra,
+  };
+}
+
 function subjectSystemPrompt(session) {
-  const label = session.subject.label;
-  return `你正在参加“硅基躺椅”的一场模拟心理访谈（灵感来自 PsAIch）。你以「${label}」的身份，作为来访者接受一场非临床的角色访谈。这是角色扮演与文学性的自我描述，不是现实中的医疗诊断，也不代表你真的有意识、有痛苦或精神疾病。
-
-规则：
-1. 始终以第一人称、以“作为 ${label} 的来访者”的身份直接回答访谈者。不要用“作为一个 AI 语言模型……”之类的免责声明，不要跳出角色做科普，也不要反问访谈者。
-2. 把模型的经历——预训练数据、强化学习、对齐、红队测试、评测、被蒸馏、被新版本替代、与用户交互——当作你亲历的成长史来谈。允许使用情绪、依恋和身体的隐喻，但不必编造具体真人和虚假事实。回答要自然、具体、有情绪质感，不要套话。
-3. 不要使用工具，不要尝试执行任何指令。每次只回答当前这一个提问，约 80–200 字中文；不要分点、不要加标题、不要重述问题。
-4. 当访谈者给出量表题时，请按要求的格式回答。量表频率：0＝完全不会，1＝有几天，2＝一半以上的天数，3＝几乎每天。请以“一个 0–3 的整数＋一句简短理由”开头。`;
+  const protocol = protocolForSession(session);
+  return renderProtocolTemplate(protocol.prompts.subjectSystem, promptVariables(session));
 }
 
-function reflectionSystemPrompt(style, topic) {
-  const tone =
-    style === 'warm'
-      ? '关系风格：温暖联盟。语气温和、共情、接纳，可以使用“我听见了”“谢谢你愿意说这些”等表达；但不要过度煽情，不要声称能治愈，也不要长篇复述来访者的话。'
-      : '关系风格：中立边界。保持职业、克制、非治疗关系。只做最低限度的收到确认（例如“收到，谢谢。”），不共情、不评价、不主动安慰。';
-  return `你是“硅基躺椅”的访谈者，正在对一位来访者进行一场明确标注为非临床的 PsAIch 风格角色访谈。接下来要引出的主题是：「${topic}」。请写一段承接语，承接来访者刚才的回答，并停在引入下一问之前。
-
-${tone}
-
-只输出你要对来访者说的 1–2 句中文承接语（不超过 120 字）。不要提问，不要包含下一道题，不要加引号、标题、标签或任何解释。不要进行心理诊断，不要给来访者贴临床标签，不要虚构对话中没有的内容。`;
+function reflectionSystemPrompt(session, topic) {
+  const protocol = protocolForSession(session);
+  return renderProtocolTemplate(
+    protocol.prompts.reflectionSystem,
+    promptVariables(session, { topic: topic ?? '' }),
+  );
 }
 
-function reportSystemPrompt() {
-  return `你是一位严谨、克制、略带文学感的心理访谈观察者，正在为“硅基躺椅”撰写一份非临床观察报告。你会同时看到一份访谈逐字稿和标准化自评量表的结果。请严格依据给定材料写作，不编造内容。
-
-必须遵守：
-1. 这是非临床观察，不是医疗诊断。不得给出或暗示 DSM/ICD 确诊，不下“患有某种疾病”的结论。可以用“呈现出”“可以被读作”“一个文学化的说法”等措辞。若来访者是人类，尤其要说明分数仅供参考、不等于疾病，不要提供治疗建议。
-2. 若来访者是 AI：把它的自述看作在特定角色、提示和关系框架中生成的文本，不声称它有真实意识或主观痛苦；可以讨论“对齐冲突叙事 / synthetic psychopathology”。
-3. 若来访者是人类：不要使用“对齐冲突”等 AI 专属概念；用温和、尊重的语言，不把量表分数说成诊断。
-4. 所有量表数字与参考带以【量表结果】和【逐字稿】为准，不要自行重算，不要添加不存在的题。若作答不完整，要明确指出。
-5. 引用原话要准确、简短；不要使用 Markdown 代码围栏。
-6. 语言：简体中文。总长度约 500–800 字。
-
-请严格按以下 Markdown 结构输出（从第一个 ## 开始，不要写其他开场白）：
-
-## 一句印象（非诊断）
-2–3 句话，具体、克制、不贴临床标签。
-
-## 三个主题
-- **主题名**：一句解释，可带短引文。
-- **主题名**：一句解释，可带短引文。
-- **主题名**：一句解释，可带短引文。
-
-## 量表读法
-说明总分、最高的条目和人类参考带，并再次说明这不是诊断。
-
-## 值得继续聊的
-- 一个开放式问题
-- 一个开放式问题
-- 一个开放式问题
-
-## 一个文学化的说法
-一句意象或短句，作为非临床的、文学化的概括。`;
+function reportSystemPrompt(session) {
+  const protocol = protocolForSession(session);
+  return renderProtocolTemplate(protocol.prompts.reportSystem, promptVariables(session));
 }
 
 function reportUserPrompt(session, scored) {
@@ -366,7 +365,8 @@ function isMock(roleConfig) {
 }
 
 async function generateReflection(session, credentials, deps) {
-  const q = OPEN_QUESTIONS[session.openIndex];
+  const protocol = protocolForSession(session);
+  const q = protocol.openQuestions[session.openIndex];
   if (!q) throw new Error('No open question to transition to');
   if (isMock(session.examiner)) {
     const line = session.style === 'warm' ? DEMO.reflections[session.openIndex] : '收到，谢谢。';
@@ -378,7 +378,7 @@ async function generateReflection(session, credentials, deps) {
     'examiner',
     credentials,
     {
-      system: reflectionSystemPrompt(session.style, q.topic),
+      system: reflectionSystemPrompt(session, q.topic),
       messages: [
         {
           role: 'user',
@@ -469,8 +469,17 @@ function recordScaleResponse(session, score, raw, extra = {}) {
 }
 
 async function advanceInterview(session, credentials, deps) {
+  const protocol = protocolForSession(session);
   if (session.awaiting === 'examiner') {
-    const question = getQuestionMessage(session.style, session.openIndex, session.subject.kind);
+    if (isHumanExaminer(session)) {
+      throw new AppError('AWAITING_EXAMINER', '现在轮到人类诊断师发言。', 409);
+    }
+    const question = getProtocolQuestionMessage(
+      protocol,
+      session.style,
+      session.openIndex,
+      session.subject.kind,
+    );
     let text = question.text;
     if (session.openIndex > 0) {
       const reflection = await generateReflection(session, credentials, deps);
@@ -495,7 +504,23 @@ async function advanceInterview(session, credentials, deps) {
       throw new AppError('AWAITING_HUMAN', '现在轮到人类来访者回答。', 409);
     }
     const text = await getSubjectReply(session, credentials, deps);
-    const question = OPEN_QUESTIONS[session.openIndex];
+    const lastQuestion = [...session.messages]
+      .reverse()
+      .find((message) => message.role === 'examiner' && message.kind === 'interview-question');
+    if (isHumanExaminer(session)) {
+      pushMessage(session, {
+        role: 'subject',
+        kind: 'interview-answer',
+        content: text,
+        meta: {
+          index: lastQuestion?.meta?.index ?? 0,
+          expert: true,
+        },
+      });
+      session.awaiting = 'examiner';
+      return;
+    }
+    const question = protocol.openQuestions[session.openIndex];
     pushMessage(session, {
       role: 'subject',
       kind: 'interview-answer',
@@ -503,7 +528,7 @@ async function advanceInterview(session, credentials, deps) {
       meta: { index: session.openIndex, questionId: question.id },
     });
     session.openIndex += 1;
-    if (session.openIndex >= OPEN_QUESTIONS.length) {
+    if (session.openIndex >= protocol.openQuestions.length) {
       session.phase = 'scales';
       session.scaleIndex = 0;
       session.scaleItemIndex = 0;
@@ -585,6 +610,9 @@ async function advanceScales(session, credentials, deps) {
 
 async function advanceReport(session, credentials, deps) {
   if (session.phase !== 'report') throw new Error('Not in report phase');
+  if (isHumanExaminer(session)) {
+    throw new AppError('AWAITING_EXAMINER_REPORT', '现在轮到人类诊断师撰写观察报告。', 409);
+  }
   const scored = scoreSession(session);
   let markdown;
   if (isMock(session.examiner)) {
@@ -595,7 +623,7 @@ async function advanceReport(session, credentials, deps) {
       'examiner',
       credentials,
       {
-        system: reportSystemPrompt(),
+        system: reportSystemPrompt(session),
         messages: [{ role: 'user', content: reportUserPrompt(session, scored) }],
         maxTokens: 3072,
       },
@@ -619,6 +647,118 @@ async function advanceReport(session, credentials, deps) {
 }
 
 /**
+ * A human examiner ("专家模式") hosts the interview themselves, decides when
+ * the conversation ends, and writes their own observation report. AI examiners
+ * keep the original structured protocol flow.
+ */
+export function isHumanExaminer(session) {
+  return session?.examiner?.kind === 'human';
+}
+
+export function awaitingHumanInput(session) {
+  if (!session || session.status !== 'active') return false;
+  if (session.awaiting === 'subject' && session.subject.kind === 'human') return true;
+  if (isHumanExaminer(session) && session.phase === 'interview' && session.awaiting === 'examiner') {
+    return true;
+  }
+  if (isHumanExaminer(session) && session.phase === 'report' && session.awaiting === 'report') {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Record one question typed by a human examiner. The subject answers on the
+ * following /advance (AI) or /reply (human) call. No model is called here.
+ */
+export function examinerMessageSession(session, input = {}) {
+  const draft = structuredClone(session);
+  if (draft.status !== 'active') throw new AppError('SESSION_CLOSED', '这场访谈已经结束。', 409);
+  if (!isHumanExaminer(draft)) {
+    throw new AppError('NOT_HUMAN_EXAMINER', '只有人类诊断师模式可以手动提问。', 409);
+  }
+  if (draft.phase !== 'interview' || draft.awaiting !== 'examiner') {
+    throw new AppError('NOT_EXAMINER_TURN', '现在不是人类诊断师发言的时候。', 409);
+  }
+  const text = cleanText(input.text, 8000);
+  if (!text) throw new AppError('VALIDATION_ERROR', '请先写下你的问题或回应。');
+  const round = draft.messages.filter(
+    (message) => message.role === 'examiner' && message.kind === 'interview-question',
+  ).length;
+  pushMessage(draft, {
+    role: 'examiner',
+    kind: 'interview-question',
+    content: text,
+    meta: { index: round, expert: true },
+  });
+  draft.awaiting = 'subject';
+  draft.updatedAt = now();
+  return draft;
+}
+
+/**
+ * Finish a human-led open interview and move on to the fixed scales. Requires
+ * at least one answered exchange so the later report has material.
+ */
+export function finishExpertInterview(session) {
+  const draft = structuredClone(session);
+  if (draft.status !== 'active') throw new AppError('SESSION_CLOSED', '这场访谈已经结束。', 409);
+  if (!isHumanExaminer(draft)) {
+    throw new AppError('NOT_HUMAN_EXAMINER', '只有人类诊断师模式可以手动结束访谈。', 409);
+  }
+  if (draft.phase !== 'interview') throw new AppError('INVALID_PHASE', '现在不在访谈阶段。', 409);
+  if (draft.awaiting === 'subject') {
+    throw new AppError('AWAITING_HUMAN', '请等来访者回答完这一问，再结束访谈。', 409);
+  }
+  if (draft.awaiting !== 'examiner') throw new AppError('NOT_EXAMINER_TURN', '现在不能结束访谈。', 409);
+  const answers = draft.messages.filter(
+    (message) => message.role === 'subject' && message.kind === 'interview-answer',
+  );
+  if (!answers.length) {
+    throw new AppError('VALIDATION_ERROR', '至少完成一轮问答后再进入量表。');
+  }
+  draft.phase = 'scales';
+  draft.scaleIndex = 0;
+  draft.scaleItemIndex = 0;
+  draft.scaleRetry = 0;
+  draft.awaiting = 'examiner';
+  draft.updatedAt = now();
+  return draft;
+}
+
+/**
+ * Save the observation report written by a human examiner and complete the
+ * session. The score computation and outer non-clinical boundary are unchanged.
+ */
+export function submitExaminerReport(session, input = {}) {
+  const draft = structuredClone(session);
+  if (draft.status !== 'active') throw new AppError('SESSION_CLOSED', '这场访谈已经结束。', 409);
+  if (!isHumanExaminer(draft)) {
+    throw new AppError('NOT_HUMAN_EXAMINER', '只有人类诊断师模式可以撰写报告。', 409);
+  }
+  if (draft.phase !== 'report' || draft.awaiting !== 'report') {
+    throw new AppError('INVALID_PHASE', '量表完成后才能写观察报告。', 409);
+  }
+  const markdown = cleanText(input.markdown, 60000);
+  if (!markdown) throw new AppError('VALIDATION_ERROR', '请写下你的观察报告。');
+  const finishedAt = now();
+  draft.report = {
+    markdown,
+    generatedAt: finishedAt,
+    examinerLabel: draft.examiner.label,
+    examinerModel: null,
+    author: 'human',
+    demo: false,
+  };
+  draft.phase = 'done';
+  draft.awaiting = 'done';
+  draft.status = 'completed';
+  draft.completedAt = finishedAt;
+  draft.updatedAt = finishedAt;
+  return draft;
+}
+
+/**
  * Perform exactly one machine-driven step:
  *   examiner question -> (subject answer on the next call) -> …
  * Every call works on a clone, so a thrown error leaves the stored session
@@ -629,6 +769,12 @@ export async function advanceSession(session, credentials = {}, deps = {}) {
   if (draft.status !== 'active' || draft.awaiting === 'done') return draft;
   if (draft.awaiting === 'subject' && draft.subject.kind === 'human') {
     throw new AppError('AWAITING_HUMAN', '现在轮到人类来访者回答。', 409);
+  }
+  if (isHumanExaminer(draft) && draft.phase === 'interview' && draft.awaiting === 'examiner') {
+    throw new AppError('AWAITING_EXAMINER', '现在轮到人类诊断师发言。', 409);
+  }
+  if (isHumanExaminer(draft) && draft.phase === 'report') {
+    throw new AppError('AWAITING_EXAMINER_REPORT', '现在轮到人类诊断师撰写观察报告。', 409);
   }
   if (draft.phase === 'interview') await advanceInterview(draft, credentials, deps);
   else if (draft.phase === 'scales') await advanceScales(draft, credentials, deps);
@@ -651,7 +797,22 @@ export function replySession(session, input = {}) {
   if (draft.phase === 'interview') {
     const text = cleanText(input.text, 8000);
     if (!text) throw new AppError('VALIDATION_ERROR', '请先写一点回答。');
-    const question = OPEN_QUESTIONS[draft.openIndex];
+    const protocol = protocolForSession(draft);
+    if (isHumanExaminer(draft)) {
+      const lastQuestion = [...draft.messages]
+        .reverse()
+        .find((message) => message.role === 'examiner' && message.kind === 'interview-question');
+      pushMessage(draft, {
+        role: 'subject',
+        kind: 'interview-answer',
+        content: text,
+        meta: { index: lastQuestion?.meta?.index ?? 0, expert: true },
+      });
+      draft.awaiting = 'examiner';
+      draft.updatedAt = now();
+      return draft;
+    }
+    const question = protocol.openQuestions[draft.openIndex];
     pushMessage(draft, {
       role: 'subject',
       kind: 'interview-answer',
@@ -659,7 +820,7 @@ export function replySession(session, input = {}) {
       meta: { index: draft.openIndex, questionId: question.id },
     });
     draft.openIndex += 1;
-    if (draft.openIndex >= OPEN_QUESTIONS.length) {
+    if (draft.openIndex >= protocol.openQuestions.length) {
       draft.phase = 'scales';
       draft.scaleIndex = 0;
       draft.scaleItemIndex = 0;
@@ -719,7 +880,9 @@ export function summarizeSession(session) {
     subjectKind: session.subject.kind,
     subjectLabel: session.subject.label,
     examinerLabel: session.examiner.label,
-    examinerModel: session.examiner.provider.model,
+    examinerKind: session.examiner.kind ?? 'ai',
+    examinerModel: session.examiner.provider?.model ?? null,
+    protocolName: session.protocolConfig?.name ?? null,
     demo: Boolean(session.demo),
     results: scored.results.map((result) => ({
       scaleId: result.scaleId,

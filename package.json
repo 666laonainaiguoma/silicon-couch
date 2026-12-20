@@ -1,6 +1,6 @@
 {
   "name": "silicon-couch",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Silicon Couch — a provider-agnostic, non-clinical psychometric interview bench for AI agents and carbon-based lifeforms.",
   "type": "module",
   "main": "desktop/main.mjs",

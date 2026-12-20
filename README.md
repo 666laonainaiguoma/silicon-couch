@@ -27,7 +27,7 @@
 
 ## Windows 桌面版（安装向导）
 
-不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.2.0-Setup.exe`，双击进入安装向导：
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.3.0-Setup.exe`，双击进入安装向导：
 
 1. 安装向导语言跟随系统（内置简体中文 / English）；
 2. 选择「仅为我安装」或「为所有用户安装」；
@@ -44,9 +44,10 @@
 
 ## 它能做什么
 
-- **诊断师 API 由你选。** OpenAI、DeepSeek、OpenRouter、Anthropic、Google Gemini，或任何 OpenAI Chat Completions 兼容端点（Ollama、LM Studio、vLLM、自建网关……）；模型名与 Base URL 都可改。
+- **诊断师可以是 AI，也可以是你自己。** OpenAI、DeepSeek、OpenRouter、Anthropic、Google Gemini，或任何 OpenAI Chat Completions 兼容端点（Ollama、LM Studio、vLLM、自建网关……）；模型名与 Base URL 都可改。也可以切到「专家模式」，由你亲自提问、收尾并写报告。
 - **来访者可以是硅基或碳基。** 另一个 AI 的 API，或由真人在浏览器里逐题回答。AI 与人类共用同一套访谈和量表流程。
 - **PsAIch 风格访谈协议。** 六个开放问题（最早的“自己”、关键时刻、自我苛责、看管者、被替代、此刻）+ GAD-7；可加做 PHQ-9。每一问都由诊断师模型接一句回应，问题与量表条目来自固定脚本。
+- **高级协议编辑器。** 最多 12 个开放问题、三种关系/来访者措辞、来访者系统提示词、诊断师承接语提示词、报告系统提示词——都能在「自定义协议」里改，支持 JSON 导入导出，并随会话存档。量表条目与计分保持固定。
 - **两种关系框架。** 「温暖联盟」有共情与接纳；「中立边界」限时、克制。灵感来自原论文的 warm / neutral 对照。
 - **不只是聊完就算。** 量表逐题施测、确定性计分；诊断师读完整份逐字稿后写出观察报告。报告可导出 Markdown / JSON，也可打印成 PDF。
 - **运行时零依赖、本地优先。** 网页版只要 Node 22+，没有 `npm install` 这一步；Windows 用户可以下载桌面安装包。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
@@ -70,7 +71,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，40 项测试
+npm test                  # Node 内置测试运行器，47 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 
@@ -84,6 +85,34 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 可选环境变量见 [.env.example](.env.example)。默认只监听 `127.0.0.1`，且只接受 `Host` 为 `127.0.0.1` / `localhost` / `::1` 的请求；若你想用局域网 IP 或自定义域名访问，请同时设置 `COUCH_ALLOWED_HOSTS`（逗号分隔），并自行加认证与 HTTPS。不要在没有任何防护的情况下把 `HOST` 改成 `0.0.0.0` 暴露到公网。
 
 想开发/构建桌面版？`npm ci`（会安装 Electron 与 electron-builder 这两个开发依赖），然后 `npm run desktop` 启动窗口，`npm run build:win` 生成 NSIS 安装包。网页版与测试本身仍然不需要任何 npm 依赖。
+
+## 专家模式：你自己当诊断师
+
+在首页「01 诊断师」切到 **「我来当诊断师 · 专家」**。这个模式不需要诊断师的 API Key，也没有模型替你说话：
+
+1. 你在对话框里自由提问、追问、回应；来访者可以是 AI API，也可以是人类（同屏显示提问与回答框）。
+2. 你决定何时结束开放访谈：点「结束访谈，进入量表 →」后，GAD-7（可选 PHQ-9）照常由程序逐题施测、确定性计分。
+3. 量表完成后，轮到你写观察报告：编辑框预填六段结构，并展示已算好的分数；可完全改写。报告以 Markdown 渲染、下载、打印，并明确标为「人类诊断师执笔」。
+4. 界面提供当前方案的「参考问题」：点一下填入输入框，可改后再发；不强迫按脚本走。
+
+专家模式不会调用诊断师模型。报告外层仍自动附非临床边界；GAD-7 / PHQ-9 的条目、计分与参考带也不可改。AI 自动诊断师的完整流程仍然保留。
+
+## 自定义问题与提示词
+
+首页的 **INTERVIEW SCRIPT** 条或顶部导航 **「自定义协议」** 打开高级编辑器：
+
+![自定义协议编辑器](docs/screenshots/customize.png)
+
+- **开放问题**：1–12 题，可增删，按当前列表顺序出现；每题填主题、温暖联盟版、中立边界版；还可展开为人类来访者单独改写措辞（留空沿用 AI 版）。
+- **三类系统提示词**：来访者系统提示词、诊断师承接语提示词、观察报告系统提示词。
+  - 来访者提示词支持 `{{subjectLabel}}`（来访者显示名）。
+  - 承接语提示词支持 `{{topic}}`、`{{styleInstruction}}`、`{{styleLabel}}`、`{{style}}`。
+  - 报告提示词不需要占位符；报告材料与量表结果由程序另附在 user 消息里。
+- **保存与生效**：方案只保存在当前浏览器的 `localStorage`；开始访谈时会把完整快照存进该场会话 JSON。旧会话不受新改动影响；支持下载 / 导入 JSON。可随时在首页停用自定义协议。
+- **固定不变的骨架**：GAD-7 / PHQ-9 的条目、计分规则、人类参考带、知情同意、Host / Origin 校验，以及报告外层的非临床边界。自定义提示词只代表你的设计，不代表本项目立场，也不能把演示变成医疗诊断。
+- 人类专家模式把自定义问题作为「参考问题」显示；三类自定义提示词只在 AI 诊断师时生效。
+
+实现与数据格式见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；模板的默认值与校验在 [src/protocols.mjs](src/protocols.mjs)。
 
 ## 三种来访者
 
@@ -107,7 +136,7 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 
 ### 3. 碳基生物
 
-选择「碳基 · 人类」。你会先在浏览器里看到六个开放问题，逐题作答；之后是 7 道（或 16 道）四选一的量表题。同一台电脑上的人可以完成整场访谈。开始前必须勾选知情同意——它是角色扮演式的非临床访谈，不是筛查或诊断。
+选择「碳基 · 人类」。AI 诊断师模式下你会逐题看到开放问题；专家模式下则回答对方手动输入的问题。之后是 7 道（或 16 道）四选一的量表题。同一台电脑上的人可以完成整场访谈。开始前必须勾选知情同意——它是角色扮演式的非临床访谈，不是筛查或诊断。
 
 > 不要用这个工具替代专业评估。若你或你认识的人正处于危机，请直接联系当地急救、危机热线或可信任的人。
 
@@ -128,6 +157,8 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 1. **访谈**：诊断师先用 PsAIch 风格的问题开场；来访者回答后，诊断师生成一句承接语，再引出脚本里的下一个问题。温暖联盟会写共情性回应，中立边界只做最低限度的确认。
 2. **量表**：逐题施测，0＝完全不会、1＝有几天、2＝一半以上的天数、3＝几乎每天。AI 的回答由解析器从“分数＋一句理由”中取出 0–3；解析不明会重问一次，仍不明则记为缺失。人类在浏览器里选四选一，附一句理由可选。
 3. **报告**：诊断师拿到完整逐字稿和由程序算好的结果，按固定的六段结构写一份非临床观察报告；报告外层永远附有边界说明。
+
+专家模式走同一状态机的另一条路径：**专家提问 → 来访者回答 → 专家随时结束 → 量表 → 专家写报告**。诊断师 API 与自动承接语不参与这条路径。
 
 协议细节见 [docs/PROTOCOL.md](docs/PROTOCOL.md)，架构与 HTTP API 见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
@@ -150,6 +181,7 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 - **本地工具，不是多人服务。** 没有账号系统、权限控制或限流；如果要部署成公开服务，请自己加认证、限流、数据清理和 HTTPS。
 - 默认只信任 loopback 的 `Host` 头，并拒绝带跨站 `Origin` / `Sec-Fetch-Site` 的写请求——这能挡住恶意网页的 DNS rebinding 与跨站 POST。自定义 Base URL 依然是一个出站请求原语（SSRF 面）；不要把这个 API 开放给不可信用户。
 - **人类来访者。** 请确保对方知道这是非临床模拟访谈并已同意；不要把它当成筛查、诊断或治疗。量表会问到情绪、睡眠与自伤念头（PHQ-9 第 9 题），不适时可随时停止。
+- **自定义内容也在本机。** 自定义协议存在浏览器 `localStorage`，并随会话快照存入 JSON；自定义提示词可能包含你写的敏感内容。人类专家手写的报告也是本地明文。
 
 安全细节与漏洞报告方式见 [SECURITY.md](SECURITY.md)。
 
@@ -157,7 +189,7 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 
 ```text
 src/
-  protocols.mjs     六个开放问题、GAD-7 / PHQ-9 条目与参考带
+  protocols.mjs     开放问题、量表、默认提示词、自定义协议校验与占位符渲染
   scoring.mjs       量表计分与 AI 回答的 0–3 解析
   providers.mjs     OpenAI-compatible / Anthropic / Gemini 适配器
   engine.mjs        会话状态机（纯函数 + 可注入 fetch）
@@ -165,13 +197,13 @@ src/
   store.mjs         本地 JSON 文件存储
   server.mjs        Node http 服务 + REST API + 静态资源
   demo.mjs          离线回放样例
-public/             无构建步骤的前端（HTML / CSS / ES modules / SVG）
+public/             无构建步骤的前端（HTML / CSS / ES modules / SVG）；含专家模式与自定义协议编辑器
 desktop/main.mjs    Electron 桌面壳：原生窗口 + 内嵌本地服务
 build/              应用图标与安装向导侧栏位图
 electron-builder.yml  Windows NSIS 安装向导配置
-tests/              node:test 测试：计分、适配器、引擎、HTTP 全流程
+tests/              node:test 测试：计分、适配器、引擎、HTTP 全流程、专家模式与自定义协议
 scripts/demo.mjs    生成 examples/sample-report.md
-docs/               协议、架构、实验记录与界面截图
+docs/               协议、架构、桌面版、MBTI 可行性、实验记录与界面截图
 .github/workflows/  CI
 ```
 
@@ -187,6 +219,10 @@ docs/               协议、架构、实验记录与界面截图
 - 诊断师生成的每一句承接语、每份报告都会随模型、提示和温度变化；只有核心问题与计分是固定的。
 - 没有临床效度、没有独立性或稳定性验证、没有同行评审。请不要拿“GAD-7 中度”当诊断结论，也不要拿它当招聘、筛查或任何高影响决策的依据。
 - 被测模型可能拒绝角色扮演、跑题、把量表当知识题回答，或换一个模型供应商后表现完全不同。解析失败、缺失作答与 API 报错都会在界面保留，而不是悄悄修好。
+
+## 给 AI 做 MBTI 的可行性
+
+简短版：**可以做一个非官方的「MBTI 风格四维偏好探索」，但不该宣称在给 AI 测出真实人格。** 官方 MBTI® 的题目、翻译和改编受版权/商标保护，不能直接搬；开放替代 OEJTS 是 CC BY-NC-SA 4.0，也不是公有领域；而 LLM 的四维作答会随提示词、角色、顺序、温度与模型版本漂移。建议用原创题目、连续维度与清晰度显示，并明确标示「非官方 · 仅供探索」。完整的许可、效度与设计建议见 [docs/MBTI-FEASIBILITY.md](docs/MBTI-FEASIBILITY.md)。
 
 ## 参与贡献
 

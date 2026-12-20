@@ -461,3 +461,154 @@ test('connectivity test accepts a reasoning-only finish_reason=length response a
   assert.ok(result.data.reasoningChars > 0);
   assert.equal(typeof result.data.latencyMs, 'number');
 });
+
+test('protocol defaults and normalization endpoints expose editable prompt templates', async (t) => {
+  const { base } = await startApp(t);
+  const defaults = await api(base, '/api/protocol-defaults');
+  assert.equal(defaults.response.status, 200);
+  assert.equal(defaults.data.protocolConfig.openQuestions.length, 6);
+  assert.equal(Object.keys(defaults.data.protocolConfig.prompts).length, 3);
+  assert.match(defaults.data.protocolConfig.prompts.reflectionSystem, /\{\{topic\}\}/);
+
+  const normalized = await api(base, '/api/protocol-normalize', {
+    method: 'POST',
+    body: {
+      protocolConfig: {
+        name: 'APItest 方案',
+        openQuestions: [{ topic: '我的主题', warm: '温暖版', neutral: '中立版' }],
+        prompts: { reportSystem: '只写测试报告' },
+      },
+    },
+  });
+  assert.equal(normalized.response.status, 200, normalized.text);
+  assert.equal(normalized.data.protocolConfig.name, 'APItest 方案');
+  assert.equal(normalized.data.protocolConfig.openQuestions[0].warmHuman, '温暖版');
+  assert.equal(normalized.data.protocolConfig.prompts.reportSystem, '只写测试报告');
+  assert.ok(normalized.data.protocolConfig.prompts.subjectSystem.length > 50);
+
+  const invalid = await api(base, '/api/protocol-normalize', {
+    method: 'POST',
+    body: { protocolConfig: { openQuestions: [] } },
+  });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.data.error.code, 'VALIDATION_ERROR');
+  assert.match(invalid.data.error.message, /至少需要一个/);
+});
+
+test('human expert + custom protocol: HTTP manual interview, scales, handwritten report and export', async (t) => {
+  const { base } = await startApp(t);
+  const created = await api(base, '/api/sessions', {
+    method: 'POST',
+    body: {
+      style: 'warm',
+      scales: ['gad7'],
+      examiner: { kind: 'human', label: '我们的专家' },
+      subject: { kind: 'human', label: '受访者', consent: true },
+      protocolConfig: {
+        name: '专家自写方案',
+        description: '只改问题。',
+        openQuestions: [
+          { id: 'my-opening', topic: '我的开场', warm: '专家自己写的第一问？', neutral: '中立第一问。' },
+        ],
+      },
+    },
+  });
+  assert.equal(created.response.status, 201, created.text);
+  const id = created.data.session.id;
+  assert.equal(created.data.session.examiner.kind, 'human');
+  assert.equal(created.data.session.examiner.label, '我们的专家');
+  assert.equal(created.data.session.examiner.provider, undefined);
+  assert.equal(created.data.session.protocolConfig.name, '专家自写方案');
+  assert.equal(created.data.session.protocolConfig.openQuestions[0].warm, '专家自己写的第一问？');
+  assert.ok(created.data.session.protocolConfig.prompts.subjectSystem.length > 50);
+
+  let session = created.data.session;
+  const blocked = await api(base, `/api/sessions/${id}/advance`, { method: 'POST', body: {} });
+  assert.equal(blocked.response.status, 409);
+  assert.equal(blocked.data.error.code, 'AWAITING_EXAMINER');
+
+  const asked = await api(base, `/api/sessions/${id}/examiner-message`, {
+    method: 'POST',
+    body: { text: '专家自己写的第一问？' },
+  });
+  assert.equal(asked.response.status, 200, asked.text);
+  session = asked.data.session;
+  assert.equal(session.awaiting, 'subject');
+  assert.equal(session.messages.at(-1).role, 'examiner');
+  assert.equal(session.messages.at(-1).meta.expert, true);
+
+  const answered = await api(base, `/api/sessions/${id}/reply`, {
+    method: 'POST',
+    body: { text: '我亲手写下的第一段回答。' },
+  });
+  assert.equal(answered.response.status, 200, answered.text);
+  session = answered.data.session;
+  assert.equal(session.awaiting, 'examiner');
+  assert.equal(session.phase, 'interview');
+
+  const finished = await api(base, `/api/sessions/${id}/finish-interview`, { method: 'POST', body: {} });
+  assert.equal(finished.response.status, 200, finished.text);
+  session = finished.data.session;
+  assert.equal(session.phase, 'scales');
+  assert.equal(session.awaiting, 'examiner');
+
+  let guard = 0;
+  while (session.status === 'active' && guard < 30) {
+    guard += 1;
+    if (session.phase === 'report') {
+      const reportBlocked = await api(base, `/api/sessions/${id}/advance`, { method: 'POST', body: {} });
+      assert.equal(reportBlocked.response.status, 409);
+      assert.equal(reportBlocked.data.error.code, 'AWAITING_EXAMINER_REPORT');
+      const empty = await api(base, `/api/sessions/${id}/examiner-report`, {
+        method: 'POST',
+        body: { markdown: '   ' },
+      });
+      assert.equal(empty.response.status, 400);
+      const saved = await api(base, `/api/sessions/${id}/examiner-report`, {
+        method: 'POST',
+        body: {
+          markdown:
+            '## 一句印象（非诊断）\n\n专家亲手写下的观察，不是诊断。\n\n## 三个主题\n\n- **主题**：测试。\n\n## 量表读法\n\n仅供参考。\n\n## 值得继续聊的\n\n- 还想说什么？\n\n## 一个文学化的说法\n\n一间小屋。',
+        },
+      });
+      assert.equal(saved.response.status, 200, saved.text);
+      session = saved.data.session;
+      break;
+    }
+    if (session.awaiting === 'subject') {
+      const replied = await api(base, `/api/sessions/${id}/reply`, {
+        method: 'POST',
+        body: { score: 2, note: '这是人类来访者的理由。' },
+      });
+      assert.equal(replied.response.status, 200, replied.text);
+      session = replied.data.session;
+    } else if (session.awaiting === 'examiner') {
+      const next = await api(base, `/api/sessions/${id}/advance`, { method: 'POST', body: {} });
+      assert.equal(next.response.status, 200, next.text);
+      session = next.data.session;
+    } else {
+      throw new Error(`Unexpected state ${session.phase}/${session.awaiting}`);
+    }
+  }
+
+  assert.equal(session.status, 'completed');
+  assert.equal(session.report.author, 'human');
+  assert.equal(session.report.examinerModel, null);
+  assert.match(session.report.markdown, /专家亲手写下的观察/);
+  assert.equal(session.messages.filter((message) => message.kind === 'interview-question').length, 1);
+  assert.equal(session.messages.filter((message) => message.kind === 'scale-answer').length, 7);
+  assert.equal(session.messages.some((message) => message.content.includes('我亲手写下的第一段回答。')), true);
+
+  const exported = await api(base, `/api/sessions/${id}/export.md`);
+  assert.equal(exported.response.status, 200);
+  assert.match(exported.text, /人类专家，自己主持访谈并执笔/);
+  assert.match(exported.text, /报告执笔 \| 人类诊断师/);
+  assert.match(exported.text, /专家自写方案/);
+  assert.match(exported.text, /专家亲手写下的观察/);
+
+  const list = await api(base, '/api/sessions');
+  const summary = list.data.sessions.find((entry) => entry.id === id);
+  assert.equal(summary.examinerKind, 'human');
+  assert.equal(summary.examinerModel, null);
+  assert.equal(summary.protocolName, '专家自写方案');
+});

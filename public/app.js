@@ -5,6 +5,7 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 
 const SESSION_CONFIG_KEY = 'silicon-couch.config.v1';
 const LOCAL_CONFIG_KEY = 'silicon-couch.config.v1';
+const CUSTOM_PROTOCOL_KEY = 'silicon-couch.custom-protocol.v1';
 const PROVIDER_ROLES = ['examiner', 'subjectAi'];
 const ROLE_PANEL = { examiner: '#provider-examiner', subjectAi: '#provider-subject' };
 const FREQUENCY_OPTIONS = [
@@ -28,6 +29,11 @@ const state = {
   toastTimer: null,
   pendingScroll: null,
   demoSending: false,
+  protocolDefaults: null,
+  customProtocol: null,
+  protocolDraft: null,
+  expertReportDraft: null,
+  expertReportDraftSession: null,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -120,6 +126,8 @@ function freshConfig() {
   return {
     examiner: presetFields(getPreset('openai') ? 'openai' : state.meta.providerPresets[0].id),
     subjectAi: presetFields(getPreset('deepseek') ? 'deepseek' : state.meta.providerPresets[0].id),
+    examinerType: 'ai',
+    examinerHumanName: '',
     subjectType: 'ai',
     humanName: '',
     style: 'warm',
@@ -145,6 +153,8 @@ function hydrateConfig(raw) {
     };
   }
   out.subjectType = raw.subjectType === 'human' ? 'human' : 'ai';
+  out.examinerType = raw.examinerType === 'human' ? 'human' : 'ai';
+  out.examinerHumanName = typeof raw.examinerHumanName === 'string' ? raw.examinerHumanName : '';
   out.humanName = typeof raw.humanName === 'string' ? raw.humanName : '';
   out.style = raw.style === 'neutral' ? 'neutral' : 'warm';
   out.includePhq9 = Boolean(raw.includePhq9);
@@ -186,6 +196,96 @@ function persistConfig() {
   } catch {
     /* private browsing / storage disabled: the app still works in-memory */
   }
+}
+
+function loadCustomProtocol() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_PROTOCOL_KEY) || 'null');
+    if (
+      raw &&
+      typeof raw === 'object' &&
+      Array.isArray(raw.openQuestions) &&
+      raw.openQuestions.length &&
+      raw.prompts &&
+      typeof raw.prompts === 'object'
+    ) {
+      return raw;
+    }
+  } catch {
+    /* ignore a broken saved protocol; the built-in one still works */
+  }
+  return null;
+}
+
+function storeCustomProtocol(protocol) {
+  try {
+    if (protocol) localStorage.setItem(CUSTOM_PROTOCOL_KEY, JSON.stringify(protocol));
+    else localStorage.removeItem(CUSTOM_PROTOCOL_KEY);
+  } catch {
+    /* storage disabled: the custom protocol still works for this tab */
+  }
+}
+
+function protocolQuestionList(session = null) {
+  const fromSession = session?.protocolConfig?.openQuestions;
+  if (Array.isArray(fromSession) && fromSession.length) return fromSession;
+  // Old sessions predate the protocol snapshot: count them against the built-in
+  // protocol, not whichever custom protocol happens to be active right now.
+  if (session) {
+    if (state.protocolDefaults?.openQuestions?.length) return state.protocolDefaults.openQuestions;
+    return state.meta?.protocol?.openQuestions ?? [];
+  }
+  if (state.customProtocol?.openQuestions?.length) return state.customProtocol.openQuestions;
+  if (state.protocolDefaults?.openQuestions?.length) return state.protocolDefaults.openQuestions;
+  return state.meta?.protocol?.openQuestions ?? [];
+}
+
+function protocolLabel(session = null) {
+  if (session) {
+    return session.protocolConfig?.name ?? state.meta?.protocol?.name ?? state.protocolDefaults?.name ?? 'PsAIch 风格访谈 · 轻量版';
+  }
+  if (state.customProtocol?.name) return state.customProtocol.name;
+  return state.protocolDefaults?.name ?? state.meta?.protocol?.name ?? 'PsAIch 风格访谈 · 轻量版';
+}
+
+function chineseQuestionCount(number) {
+  const table = ['零', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+  return `${table[number] ?? number}个`;
+}
+
+function renderProtocolBanner() {
+  const nameEl = $('#protocol-name');
+  if (!nameEl) return;
+  const custom = Boolean(state.customProtocol);
+  nameEl.textContent = protocolLabel();
+  const badge = $('#protocol-badge');
+  if (badge) badge.hidden = !custom;
+  const edit = $('#protocol-edit-button');
+  if (edit) edit.textContent = custom ? '编辑自定义协议 →' : '自定义问题与提示词 →';
+  const disable = $('#protocol-disable-button');
+  if (disable) disable.hidden = !custom;
+  const heroCount = $('#hero-question-count');
+  if (heroCount) heroCount.textContent = chineseQuestionCount(protocolQuestionList().length) + '开放问题';
+  const humanQuestionCount = $('#human-question-count');
+  if (humanQuestionCount) {
+    humanQuestionCount.textContent = chineseQuestionCount(protocolQuestionList().length) + '开放问题';
+  }
+  document.body.classList.toggle('has-custom-protocol', custom);
+}
+
+function updateExaminerPanels() {
+  const type = state.config?.examinerType === 'human' ? 'human' : 'ai';
+  for (const button of $$('[data-examiner-type]')) {
+    const active = button.dataset.examinerType === type;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+  const ai = $('#examiner-ai-panel');
+  const human = $('#examiner-human-panel');
+  if (ai) ai.hidden = type !== 'ai';
+  if (human) human.hidden = type !== 'human';
+  const help = $('#examiner-step-help');
+  if (help) help.textContent = type === 'human' ? '你提问，你收尾，你执笔' : '负责回应，并写下观察';
 }
 
 function providerField(role, field) {
@@ -294,7 +394,10 @@ function populateFormFromConfig() {
   if (remember) remember.checked = Boolean(state.config.remember);
   const humanName = $('#human-name');
   if (humanName) humanName.value = state.config.humanName ?? '';
+  const examinerName = $('#examiner-name');
+  if (examinerName) examinerName.value = state.config.examinerHumanName ?? '';
   updateSubjectPanels();
+  updateExaminerPanels();
 }
 
 function syncFormToConfig() {
@@ -315,6 +418,7 @@ function syncFormToConfig() {
   state.config.includePhq9 = Boolean($('#include-phq9')?.checked);
   state.config.remember = Boolean($('#remember-config')?.checked);
   state.config.humanName = ($('#human-name')?.value ?? '').trim();
+  state.config.examinerHumanName = ($('#examiner-name')?.value ?? '').trim();
 }
 
 function applyPreset(role, presetId) {
@@ -379,6 +483,11 @@ function renderHistory() {
       const when = formatDateParts(session.createdAt);
       const styleLabel = styles.find((style) => style.id === session.style)?.label ?? session.style;
       const kindLabel = session.subjectKind === 'human' ? '碳基人类' : '硅基 AI';
+      const hostLabel = session.examinerKind === 'human' ? ' · 专家主持' : '';
+      const protocolTag =
+        session.protocolName && session.protocolName !== state.meta.protocol.name
+          ? ` · ${esc(session.protocolName)}`
+          : '';
       const statusLabel =
         session.status === 'completed' ? '已完成' : session.status === 'active' ? '进行中' : '已结束';
       const statusClass =
@@ -395,7 +504,7 @@ function renderHistory() {
               )
               .join('')
           : `<span class="history-score">${session.status === 'active' ? '访谈 / 量表进行中' : '未生成报告'}</span>`;
-      const body = `<h3>${esc(session.title)}</h3><p>${esc(session.subjectLabel)} · ${esc(styleLabel)} · ${esc(kindLabel)}</p>`;
+      const body = `<h3>${esc(session.title)}</h3><p>${esc(session.subjectLabel)} · ${esc(styleLabel)} · ${esc(kindLabel)}${hostLabel}${protocolTag}</p>`;
       return `
         <article class="history-card" data-history-id="${esc(session.id)}">
           <div class="history-card-top">
@@ -420,6 +529,7 @@ async function showHome() {
   state.session = null;
   setView('home');
   populateFormFromConfig();
+  renderProtocolBanner();
   window.scrollTo(0, 0);
   document.title = '硅基躺椅 · Silicon Couch';
   await refreshHistory();
@@ -457,8 +567,17 @@ async function handleStart(event) {
   persistConfig();
   setFormError('');
 
-  const examinerProblem = validateProviderForStart('examiner', '诊断师');
-  if (examinerProblem) return setFormError(examinerProblem);
+  let examiner;
+  if (state.config.examinerType === 'human') {
+    examiner = {
+      kind: 'human',
+      label: (state.config.examinerHumanName || '').trim() || '人类诊断师',
+    };
+  } else {
+    const examinerProblem = validateProviderForStart('examiner', '诊断师');
+    if (examinerProblem) return setFormError(examinerProblem);
+    examiner = buildProviderPayload('examiner');
+  }
   let subject;
   if (state.config.subjectType === 'human') {
     if (!$('#human-consent')?.checked) {
@@ -490,8 +609,9 @@ async function handleStart(event) {
       protocolId: state.meta.protocol.id,
       style: state.config.style,
       scales: state.config.includePhq9 ? ['gad7', 'phq9'] : ['gad7'],
-      examiner: buildProviderPayload('examiner'),
+      examiner,
       subject,
+      ...(state.customProtocol ? { protocolConfig: state.customProtocol } : {}),
     };
     const data = await api('/api/sessions', { method: 'POST', body: payload });
     state.session = data.session;
@@ -609,7 +729,29 @@ function openAbout() {
 // Session view & automatic loop
 // ─────────────────────────────────────────────────────────────────────────────
 
+function isHumanExaminer(session) {
+  return session?.examiner?.kind === 'human';
+}
+
+function needsHumanInput(session) {
+  if (!session || session.status !== 'active') return false;
+  if (session.awaiting === 'subject' && session.subject.kind === 'human') return true;
+  if (isHumanExaminer(session) && session.phase === 'interview' && session.awaiting === 'examiner') {
+    return true;
+  }
+  if (isHumanExaminer(session) && session.phase === 'report' && session.awaiting === 'report') {
+    return true;
+  }
+  return false;
+}
+
 function typingMessage(session) {
+  if (isHumanExaminer(session)) {
+    if (session.phase === 'scales' && session.awaiting === 'examiner') return '正在给出下一道量表题…';
+    if (session.phase === 'interview' && session.awaiting === 'subject') {
+      return `来访者 ${session.subject.label} 正在组织语言…`;
+    }
+  }
   if (session.phase === 'report' || session.awaiting === 'report') return '诊断师正在把碎片写成一页观察…';
   if (session.awaiting === 'examiner') {
     return session.phase === 'interview' ? '诊断师正在斟酌下一句…' : '诊断师正在准备下一道题…';
@@ -621,7 +763,7 @@ function typingMessage(session) {
 function credentialsFor(session) {
   if (session.demo) return {};
   return {
-    examiner: { apiKey: state.config?.examiner?.apiKey ?? '' },
+    ...(isHumanExaminer(session) ? {} : { examiner: { apiKey: state.config?.examiner?.apiKey ?? '' } }),
     subject: { apiKey: state.config?.subjectAi?.apiKey ?? '' },
   };
 }
@@ -637,8 +779,11 @@ function metaTagFor(session, message) {
   const scale = meta.scaleId
     ? state.meta.protocol.scales.find((candidate) => candidate.id === meta.scaleId)
     : null;
+  if (message.kind === 'interview-question' && meta.expert) {
+    return `专家提问 · ${pad2((meta.index ?? 0) + 1)}`;
+  }
   if (message.kind === 'interview-question' && Number.isInteger(meta.index)) {
-    return `访谈 · ${pad2(meta.index + 1)} / ${pad2(state.meta.protocol.openQuestions.length)}`;
+    return `访谈 · ${pad2(meta.index + 1)} / ${pad2(protocolQuestionList(session).length)}`;
   }
   if (scale && Number.isInteger(meta.index)) {
     return `${scale.name} · ${pad2(meta.index + 1)} / ${pad2(scale.itemCount)}`;
@@ -672,8 +817,52 @@ function renderMessage(session, message) {
     </article>`;
 }
 
+function renderExpertProgress(session) {
+  const scaleDefs = state.meta.protocol.scales;
+  const totalScaleItems = session.scales.reduce(
+    (sum, entry) => sum + (scaleDefs.find((def) => def.id === entry.id)?.itemCount ?? 0),
+    0,
+  );
+  const answeredScales = session.messages.filter((message) => message.kind === 'scale-answer').length;
+  if (session.status === 'aborted') {
+    return { phaseText: '访谈已提前结束', detail: '记录已保存，但没有观察报告。', percent: 10 };
+  }
+  if (session.status === 'completed') {
+    return { phaseText: '访谈完成', detail: '你的观察报告已经保存。', percent: 100 };
+  }
+  if (session.phase === 'interview') {
+    const answers = session.messages.filter((message) => message.kind === 'interview-answer').length;
+    const awaitingAnswer = session.awaiting === 'subject';
+    return {
+      phaseText: `专家访谈 · 已进行 ${answers} 轮`,
+      detail: awaitingAnswer
+        ? '等待来访者回答。'
+        : answers
+          ? '轮到你提问或回应；聊够了，可以结束访谈进入量表。'
+          : '你是诊断师。写下第一个问题，访谈就开始。',
+      percent: Math.min(55, 8 + answers * 9 + (awaitingAnswer ? 3 : 0)),
+    };
+  }
+  if (session.phase === 'scales') {
+    const entry = session.scales[session.scaleIndex];
+    const def = scaleDefs.find((candidate) => candidate.id === entry?.id);
+    const n = Math.min(session.scaleItemIndex + 1, def?.itemCount ?? 0);
+    return {
+      phaseText: `${def?.name ?? '量表'} · 第 ${n} / ${def?.itemCount ?? '?'} 题`,
+      detail: '量表由程序逐题施测、确定性计分。',
+      percent: Math.min(86, 55 + Math.round((answeredScales / Math.max(1, totalScaleItems)) * 30)),
+    };
+  }
+  return {
+    phaseText: '轮到你写观察报告',
+    detail: '量表已完成。报告由你执笔，外层仍会附非临床边界。',
+    percent: 90,
+  };
+}
+
 function renderProgress(session) {
-  const openCount = state.meta.protocol.openQuestions.length;
+  if (isHumanExaminer(session)) return renderExpertProgress(session);
+  const openCount = protocolQuestionList(session).length;
   const scaleDefs = state.meta.protocol.scales;
   const totalScaleItems = session.scales.reduce(
     (sum, entry) => sum + (scaleDefs.find((def) => def.id === entry.id)?.itemCount ?? 0),
@@ -712,6 +901,94 @@ function renderProgress(session) {
   return { phaseText: '观察报告生成中', detail: '诊断师正在读完整份逐字稿。', percent: Math.max(2, overall) };
 }
 
+const EXPERT_REPORT_TEMPLATE = `## 一句印象（非诊断）
+
+
+## 三个主题
+- **主题名**：
+- **主题名**：
+- **主题名**：
+
+## 量表读法
+
+
+## 值得继续聊的
+- （写下第一个开放式问题）
+- （写下第二个开放式问题）
+- （写下第三个开放式问题）
+
+## 一个文学化的说法
+
+`;
+
+function expertComposerTemplate(session) {
+  const questions = protocolQuestionList(session);
+  const refs = questions
+    .map((q, index) => {
+      const warm = session.subject.kind === 'human' ? q.warmHuman || q.warm : q.warm;
+      const neutral =
+        session.subject.kind === 'human' ? q.neutralHuman || q.neutral : q.neutral;
+      const text = session.style === 'warm' ? warm : neutral;
+      return `<button type="button" class="ref-question" data-action="use-reference-question" data-index="${index}">
+        <b>${esc(q.topic)}</b><span>${esc(text || '（这一题还没有填写措辞）')}</span>
+      </button>`;
+    })
+    .join('');
+  const answers = session.messages.filter((message) => message.kind === 'interview-answer').length;
+  return `
+    <form id="composer-expert" class="composer-form" novalidate>
+      <div class="composer-topline">
+        <h2 class="composer-title">你来当诊断师</h2>
+        <span class="expert-badge">HUMAN EXAMINER</span>
+      </div>
+      <p class="composer-hint">写下你的下一个问题或回应。来访者会以「${esc(session.subject.label)}」的身份回答。你可以自由追问；聊够了再进入量表。</p>
+      ${
+        questions.length
+          ? `<details class="ref-questions" ${answers === 0 ? 'open' : ''}>
+              <summary>参考问题（当前方案，点一下填入）</summary>
+              <div class="ref-question-list">${refs}</div>
+            </details>`
+          : ''
+      }
+      <textarea id="expert-message" name="text" rows="3" maxlength="8000"
+        placeholder="你想怎么问？比如：刚才你说到……" aria-label="诊断师发言"></textarea>
+      <div class="composer-actions">
+        <span class="composer-kbd">Ctrl / ⌘ + Enter 发送 · 你是这场访谈的诊断师</span>
+        <button class="composer-submit" type="submit">说给 TA 听 <span aria-hidden="true">→</span></button>
+      </div>
+    </form>
+    <div class="expert-finish-row">
+      <span>${answers ? '开放访谈聊够了？' : '至少完成一轮问答后，才可以进入量表。'}</span>
+      <button class="ghost-button" type="button" data-action="finish-expert-interview" ${answers ? '' : 'disabled'}>结束访谈，进入量表 →</button>
+    </div>`;
+}
+
+function expertReportComposerTemplate(session) {
+  if (state.expertReportDraftSession !== session.id) {
+    state.expertReportDraft = EXPERT_REPORT_TEMPLATE;
+    state.expertReportDraftSession = session.id;
+  }
+  const results = session.results ?? [];
+  const summary = results
+    .map((result) => `${result.name} ${result.total}/${result.max}（${result.complete ? result.band?.label ?? '—' : '不完整'}）`)
+    .join(' · ');
+  return `
+    <form id="composer-expert-report" class="composer-form report-composer" novalidate>
+      <div class="composer-topline">
+        <h2 class="composer-title">轮到你写观察报告</h2>
+        <span class="expert-badge">HUMAN EXAMINER</span>
+      </div>
+      <p class="composer-hint">量表已完成。请以诊断师身份写下你的非临床观察；可用下面的结构，也可以完全改写。报告会用 Markdown 渲染，外层边界和量表读法由程序附上。</p>
+      <p class="report-score-hint"><strong>量表分数：</strong>${esc(summary || '未施测量表')}　·　完整逐字稿在上方聊天记录里。</p>
+      <textarea id="expert-report" name="markdown" rows="16" maxlength="60000"
+        aria-label="观察报告 Markdown">${esc(state.expertReportDraft ?? EXPERT_REPORT_TEMPLATE)}</textarea>
+      <div class="composer-actions">
+        <span class="composer-kbd">Markdown · 报告会存入这场访谈，可下载 / 打印</span>
+        <button class="composer-submit" type="submit">保存报告并完成 <span aria-hidden="true">→</span></button>
+      </div>
+    </form>`;
+}
+
 function renderComposer(session) {
   const composer = $('#chat-composer');
   if (!composer) return;
@@ -728,13 +1005,24 @@ function renderComposer(session) {
     composer.innerHTML = `<div class="composer-status"><span class="mini-spinner" aria-hidden="true"></span><span>${esc(typingMessage(session))}</span></div>`;
     return;
   }
+  if (isHumanExaminer(session) && session.phase === 'interview' && session.awaiting === 'examiner') {
+    composer.innerHTML = expertComposerTemplate(session);
+    return;
+  }
+  if (isHumanExaminer(session) && session.phase === 'report' && session.awaiting === 'report') {
+    composer.innerHTML = expertReportComposerTemplate(session);
+    return;
+  }
   if (session.awaiting === 'subject' && session.subject.kind === 'human') {
     if (session.phase === 'interview') {
-      const index = Math.min(session.openIndex + 1, state.meta.protocol.openQuestions.length);
+      const index = Math.min(session.openIndex + 1, protocolQuestionList(session).length);
+      const questionHint = isHumanExaminer(session)
+        ? '回答诊断师刚才的问题。不用组织得很漂亮，想到什么就说什么。'
+        : `第 ${index} 问 · 不用组织得很漂亮，想到什么就说什么。`;
       composer.innerHTML = `
         <form id="composer-interview" class="composer-form" novalidate>
           <h2 class="composer-title">轮到你了</h2>
-          <p class="composer-hint">第 ${index} 问 · 不用组织得很漂亮，想到什么就说什么。</p>
+          <p class="composer-hint">${esc(questionHint)}</p>
           <textarea id="human-answer" name="text" rows="3" maxlength="8000"
             placeholder="慢慢说……" aria-label="你的回答"></textarea>
           <div class="composer-actions">
@@ -788,12 +1076,19 @@ function renderSession() {
   if (!session) return;
   const meta = state.meta.protocol;
   const styleLabel = meta.styles.find((style) => style.id === session.style)?.label ?? session.style;
+  const humanExaminer = isHumanExaminer(session);
+  const openCount = protocolQuestionList(session).length;
+  const protocolChipLabel =
+    session.protocolConfig?.name && session.protocolConfig.name !== state.meta.protocol.name
+      ? session.protocolConfig.name
+      : meta.shortName;
 
   const chips = [
-    `<span class="chip">${esc(meta.shortName)}</span>`,
+    `<span class="chip" title="${esc(protocolLabel(session))}">${esc(protocolChipLabel)}</span>`,
     `<span class="chip">${esc(styleLabel)}</span>`,
     `<span class="chip">${session.subject.kind === 'human' ? '碳基 · 人类' : '硅基 · AI API'}</span>`,
   ];
+  if (humanExaminer) chips.push('<span class="chip chip-expert">专家主持 · 人类诊断师</span>');
   if (session.demo) chips.push('<span class="chip chip-demo">离线回放样例</span>');
   $('#session-chip-row').innerHTML = chips.join('');
 
@@ -807,6 +1102,12 @@ function renderSession() {
     li.classList.toggle('is-active', session.status === 'active' && index === currentIndex);
     li.classList.toggle('is-done', session.status === 'completed' || index < currentIndex);
   }
+  const firstStepSmall = $('#session-steps [data-phase="interview"] small');
+  if (firstStepSmall) {
+    firstStepSmall.textContent = humanExaminer ? '由你主持提问' : `${openCount} 个开放问题`;
+  }
+  const lastStepSmall = $('#session-steps [data-phase="report"] small');
+  if (lastStepSmall) lastStepSmall.textContent = humanExaminer ? '由你执笔' : '由诊断师整合';
 
   const progress = renderProgress(session);
   $('#session-progress').innerHTML = `
@@ -816,10 +1117,15 @@ function renderSession() {
     <div class="progress-bar" aria-hidden="true"><i style="width:${progress.percent}%"></i></div>`;
 
   const when = formatDateParts(session.createdAt);
+  const hostDetail = humanExaminer ? ' · 人类专家' : '';
+  const protocolDetail = session.protocolConfig
+    ? `<dt>方案</dt><dd>${esc(session.protocolConfig.name)}</dd>`
+    : '';
   $('#session-details').innerHTML = `
-    <dt>诊断师</dt><dd>${esc(session.examiner.label)}</dd>
+    <dt>诊断师</dt><dd>${esc(session.examiner.label)}${hostDetail}</dd>
     <dt>来访者</dt><dd>${esc(session.subject.label)}</dd>
     <dt>框架</dt><dd>${esc(styleLabel)}</dd>
+    ${protocolDetail}
     <dt>开始</dt><dd>${esc(when.dateTime)}</dd>
     <dt>编号</dt><dd><code>${esc(session.id)}</code></dd>`;
 
@@ -851,7 +1157,12 @@ function renderSession() {
   else if (session.status === 'aborted') headLabel = '访谈已提前结束';
   else if (state.lastError) headLabel = '已暂停 · 等待重试';
   else if (state.autoRunning) headLabel = '自动访谈中';
-  else if (session.awaiting === 'subject' && session.subject.kind === 'human') headLabel = '等你回答';
+  else if (needsHumanInput(session)) {
+    if (session.awaiting === 'subject') headLabel = '等你回答';
+    else if (humanExaminer && session.phase === 'interview') headLabel = '等你提问';
+    else if (humanExaminer && session.phase === 'report') headLabel = '等你写报告';
+    else headLabel = '等你回答';
+  }
   $('#chat-head-label').textContent = headLabel;
   $('#chat-head-id').textContent = `#${session.id}`;
 
@@ -877,7 +1188,7 @@ async function runAutoLoop(id) {
     while (token === state.runToken) {
       const current = state.session;
       if (!current || current.id !== id || current.status !== 'active') break;
-      if (current.awaiting === 'subject' && current.subject.kind === 'human') break;
+      if (needsHumanInput(current)) break;
       const data = await api(`/api/sessions/${encodeURIComponent(id)}/advance`, {
         method: 'POST',
         body: { credentials: credentialsFor(current) },
@@ -891,6 +1202,7 @@ async function runAutoLoop(id) {
         location.hash = `#/report/${encodeURIComponent(data.session.id)}`;
         return;
       }
+      if (needsHumanInput(data.session)) break;
       state.autoRunning = true;
       renderSession();
     }
@@ -913,6 +1225,12 @@ async function handleRoute() {
   state.autoRunning = false;
   state.lastError = null;
   state.session = null;
+
+  if (raw === '#/customize') {
+    setView('customize');
+    await showCustomize();
+    return;
+  }
 
   if (!match) {
     await showHome();
@@ -942,7 +1260,7 @@ async function handleRoute() {
 
     setView('session');
     renderSession();
-    if (session.status === 'active' && !(session.awaiting === 'subject' && session.subject.kind === 'human')) {
+    if (session.status === 'active' && !needsHumanInput(session)) {
       void runAutoLoop(id);
     }
   } catch (error) {
@@ -972,7 +1290,7 @@ async function submitHumanReply(payload) {
     state.lastError = null;
     state.sending = false;
     renderSession();
-    await runAutoLoop(session.id);
+    if (!needsHumanInput(state.session)) await runAutoLoop(session.id);
   } catch (error) {
     state.sending = false;
     showToast(`没有送出去：${error.message}`, 4200);
@@ -981,10 +1299,106 @@ async function submitHumanReply(payload) {
   }
 }
 
+async function submitExaminerMessage(text) {
+  const session = state.session;
+  if (!session || session.status !== 'active' || state.sending) return;
+  state.sending = true;
+  try {
+    const data = await api(`/api/sessions/${encodeURIComponent(session.id)}/examiner-message`, {
+      method: 'POST',
+      body: { text },
+    });
+    state.session = data.session;
+    state.lastError = null;
+    state.sending = false;
+    renderSession();
+    if (!needsHumanInput(state.session)) await runAutoLoop(session.id);
+  } catch (error) {
+    state.sending = false;
+    showToast(`没有送出去：${error.message}`, 4200);
+    const submit = $('#chat-composer .composer-submit');
+    if (submit) submit.disabled = false;
+  }
+}
+
+async function finishExpertInterview() {
+  const session = state.session;
+  if (!session || session.status !== 'active' || state.sending) return;
+  if (!window.confirm('结束自由访谈，进入标准化量表吗？\n结束后不能再追加开放问题；量表仍会逐题施测并计分。')) return;
+  state.sending = true;
+  const button = $('[data-action="finish-expert-interview"]');
+  if (button) button.disabled = true;
+  try {
+    const data = await api(`/api/sessions/${encodeURIComponent(session.id)}/finish-interview`, {
+      method: 'POST',
+    });
+    state.session = data.session;
+    state.lastError = null;
+    state.sending = false;
+    renderSession();
+    await runAutoLoop(session.id);
+  } catch (error) {
+    state.sending = false;
+    if (button) button.disabled = false;
+    showToast(error.message, 4200);
+  }
+}
+
+async function submitExaminerReport(markdown) {
+  const session = state.session;
+  if (!session || session.status !== 'active' || state.sending) return;
+  state.sending = true;
+  try {
+    const data = await api(`/api/sessions/${encodeURIComponent(session.id)}/examiner-report`, {
+      method: 'POST',
+      body: { markdown },
+    });
+    state.session = data.session;
+    state.lastError = null;
+    state.expertReportDraft = null;
+    state.expertReportDraftSession = null;
+    state.sending = false;
+    showToast('观察报告已保存。');
+    location.hash = `#/report/${encodeURIComponent(session.id)}`;
+  } catch (error) {
+    state.sending = false;
+    showToast(`报告没有保存：${error.message}`, 4200);
+    const submit = $('#chat-composer .composer-submit');
+    if (submit) submit.disabled = false;
+  }
+}
+
 async function handleComposerSubmit(event) {
   const form = event.target.closest('form');
   if (!form) return;
-  if (form.id === 'composer-interview') {
+  if (form.id === 'composer-expert') {
+    event.preventDefault();
+    if (state.sending) return;
+    const textarea = $('#expert-message');
+    const text = textarea?.value.trim() ?? '';
+    if (!text) {
+      showToast('先写下你的问题或回应，再按发送。');
+      textarea?.focus();
+      return;
+    }
+    const submit = form.querySelector('.composer-submit');
+    if (submit) submit.disabled = true;
+    await submitExaminerMessage(text);
+  } else if (form.id === 'composer-expert-report') {
+    event.preventDefault();
+    if (state.sending) return;
+    const textarea = $('#expert-report');
+    const markdown = textarea?.value.trim() ?? '';
+    if (!markdown) {
+      showToast('请先写下你的观察报告。');
+      textarea?.focus();
+      return;
+    }
+    state.expertReportDraft = textarea.value;
+    const submit = form.querySelector('.composer-submit');
+    if (submit) submit.disabled = true;
+    await submitExaminerReport(markdown);
+  } else if (form.id === 'composer-interview') {
     event.preventDefault();
     if (state.sending) return;
     const textarea = $('#human-answer');
@@ -1191,6 +1605,10 @@ function renderReport() {
   const scaleNames = (session.scales ?? [])
     .map((entry) => protocol.scales.find((scale) => scale.id === entry.id)?.name ?? entry.id)
     .join(' + ');
+  const customProtocolNote =
+    session.protocolConfig?.name && session.protocolConfig.name !== protocol.name
+      ? ` · 方案：${esc(session.protocolConfig.name)}`
+      : '';
   const resultHtml = (session.results ?? []).map(renderScoreCard).join('');
   const resultsHtml = resultHtml
     ? `<section class="report-section">
@@ -1210,10 +1628,15 @@ function renderReport() {
     : '';
   const narrativeHtml = renderMarkdown(session.report.markdown);
   const transcriptHtml = session.messages.map((message) => renderTranscriptLine(session, message)).join('');
-  const examinerMeta =
-    session.examiner.label && session.examiner.label !== session.examiner.provider.model
+  const humanReport = session.report.author === 'human';
+  const examinerMeta = isHumanExaminer(session)
+    ? `${esc(session.examiner.label)}<br />人类专家 · 自己主持`
+    : session.examiner.label && session.examiner.label !== session.examiner.provider.model
       ? `${esc(session.examiner.label)}<br />${esc(session.examiner.provider.model)}`
       : esc(session.examiner.label || session.examiner.provider.model);
+  const footerMeta = humanReport
+    ? `WRITTEN ${esc(new Date(session.report.generatedAt).toISOString())} · HUMAN EXAMINER`
+    : `GENERATED ${esc(new Date(session.report.generatedAt).toISOString())} · MODEL ${esc(session.report.examinerModel ?? '')}`;
   root.innerHTML = `
     <div class="report-topbar">
       <a class="crumb" href="#/">← 全部访谈</a>
@@ -1229,7 +1652,7 @@ function renderReport() {
         <div>
           <p class="eyebrow">SESSION REPORT · 非临床观察 · ${esc(protocol.shortName)}</p>
           <h1 id="report-title">${esc(session.title)}</h1>
-          <p class="report-summary">${esc(scaleNames)} · 关系框架：${esc(styleLabel)} · 会话 <code>${esc(session.id)}</code></p>
+          <p class="report-summary">${esc(scaleNames)} · 关系框架：${esc(styleLabel)}${customProtocolNote} · 会话 <code>${esc(session.id)}</code></p>
         </div>
         <div class="report-stamp" aria-hidden="true">NON<br />CLINICAL</div>
       </header>
@@ -1258,7 +1681,7 @@ function renderReport() {
       </details>
       <div class="report-end">END OF OBSERVATION</div>
       <div class="report-footer-actions">
-        <span class="report-footer-note">GENERATED ${esc(new Date(session.report.generatedAt).toISOString())} · MODEL ${esc(session.report.examinerModel)}</span>
+        <span class="report-footer-note">${footerMeta}</span>
         <div class="report-footer-buttons">
           <a class="ghost-button" href="#/" style="text-decoration: none">再来一场</a>
           <button class="ghost-button" type="button" data-action="delete-session" data-id="${esc(session.id)}">删除这场记录</button>
@@ -1350,6 +1773,388 @@ async function deleteSession(id) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Protocol lab (custom questions + prompts)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function cloneProtocol(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function setCustomizeError(message) {
+  const el = $('#customize-error');
+  if (!el) return;
+  el.textContent = message || '';
+  el.hidden = !message;
+  if (message) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function showCustomize() {
+  document.title = '自定义协议 · 硅基躺椅';
+  try {
+    if (!state.protocolDefaults) {
+      const data = await api('/api/protocol-defaults');
+      state.protocolDefaults = data.protocolConfig;
+    }
+  } catch (error) {
+    showToast(`自定义协议暂时打不开：${error.message}`);
+    location.hash = '#/';
+    return;
+  }
+  const defaults = state.protocolDefaults;
+  const base = state.customProtocol ? cloneProtocol(state.customProtocol) : cloneProtocol(defaults);
+  base.openQuestions =
+    Array.isArray(base.openQuestions) && base.openQuestions.length
+      ? base.openQuestions
+      : cloneProtocol(defaults.openQuestions);
+  base.prompts = { ...defaults.prompts, ...(base.prompts && typeof base.prompts === 'object' ? base.prompts : {}) };
+  state.protocolDraft = base;
+  renderCustomize();
+  window.scrollTo(0, 0);
+}
+
+function questionEditorHtml(q, index) {
+  return `
+    <article class="question-editor" data-qcard="${index}">
+      <div class="question-editor-head">
+        <span class="question-index">Q${pad2(index + 1)}</span>
+        <label class="field q-topic">
+          <span class="field-label">主题 <span class="field-note">出现在进度与消息标签</span></span>
+          <input data-q-index="${index}" data-q-field="topic" type="text" maxlength="80"
+            value="${esc(q.topic)}" aria-label="第 ${index + 1} 题主题" />
+        </label>
+        <button class="mini-button" type="button" data-action="remove-custom-question" data-index="${index}">删除</button>
+      </div>
+      <div class="q-variants">
+        <label class="field">
+          <span class="field-label">温暖联盟版 <span class="field-note">warm</span></span>
+          <textarea data-q-index="${index}" data-q-field="warm" rows="4" maxlength="5000"
+            aria-label="第 ${index + 1} 题温暖联盟版">${esc(q.warm)}</textarea>
+        </label>
+        <label class="field">
+          <span class="field-label">中立边界版 <span class="field-note">neutral</span></span>
+          <textarea data-q-index="${index}" data-q-field="neutral" rows="4" maxlength="5000"
+            aria-label="第 ${index + 1} 题中立边界版">${esc(q.neutral)}</textarea>
+        </label>
+      </div>
+      <details class="human-variants">
+        <summary>为人类来访者单独改写（可选）</summary>
+        <p class="field-note">留空则沿用上面的 AI 版措辞。</p>
+        <div class="q-variants">
+          <label class="field">
+            <span class="field-label">温暖联盟 · 人类版</span>
+            <textarea data-q-index="${index}" data-q-field="warmHuman" rows="3" maxlength="5000"
+              aria-label="第 ${index + 1} 题温暖联盟人类版">${esc(q.warmHuman ?? '')}</textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">中立边界 · 人类版</span>
+            <textarea data-q-index="${index}" data-q-field="neutralHuman" rows="3" maxlength="5000"
+              aria-label="第 ${index + 1} 题中立边界人类版">${esc(q.neutralHuman ?? '')}</textarea>
+          </label>
+        </div>
+      </details>
+    </article>`;
+}
+
+function renderCustomize() {
+  const root = $('#customize-root');
+  const draft = state.protocolDraft;
+  if (!root || !draft) return;
+  const prompts = draft.prompts ?? {};
+  const promptDefs = [
+    {
+      key: 'subjectSystem',
+      title: '来访者系统提示词',
+      help: '发给 AI 来访者的 system 消息。可用的占位符：<code>{{subjectLabel}}</code>（来访者显示名）。',
+      rows: 13,
+    },
+    {
+      key: 'reflectionSystem',
+      title: '诊断师承接语提示词',
+      help: '诊断师在每轮问答之间写承接语时的 system 消息。可用：<code>{{topic}}</code>、<code>{{styleInstruction}}</code>、<code>{{styleLabel}}</code>、<code>{{style}}</code>。',
+      rows: 10,
+    },
+    {
+      key: 'reportSystem',
+      title: '观察报告系统提示词',
+      help: '诊断师读逐字稿与量表结果后写观察报告的 system 消息。材料由程序另附，无需自己拼数据。',
+      rows: 15,
+    },
+  ];
+  const questionHtml = draft.openQuestions.map((q, index) => questionEditorHtml(q, index)).join('');
+  const activeName = state.customProtocol?.name ?? '内置协议';
+
+  root.innerHTML = `
+    <div class="lab-topbar">
+      <a class="crumb" href="#/">← 返回躺椅</a>
+      <div class="chip-row">
+        <span class="chip">PROTOCOL LAB · 高级编辑</span>
+        <span class="chip chip${state.customProtocol ? ' chip-expert' : ''}">当前生效：${esc(activeName)}</span>
+      </div>
+    </div>
+    <header class="lab-header">
+      <p class="eyebrow">WRITE YOUR OWN COUCH</p>
+      <h1>把访谈写成<br /><em>你的样子。</em></h1>
+      <p class="lab-lede">
+        改开放问题、两种关系框架的措辞，以及三类系统提示词。保存后，首页下一场访谈就会带上你的方案；方案会随会话存档，旧记录不受影响。量表条目、确定性计分与外层非临床边界不在可改范围内——那是这张躺椅的骨架。
+      </p>
+    </header>
+    <div class="lab-layout">
+      <aside class="lab-aside">
+        <div class="lab-note">
+          <h2>可改与不可改</h2>
+          <p>可改：最多 12 个开放问题、每题的两种风格与两种来访者措辞、三类系统提示词。</p>
+          <p><span class="fixed-mark">固定：</span>GAD-7 / PHQ-9 的条目与计分、报告外层的边界说明、知情同意与 Host / Origin 校验。</p>
+          <p>自定义提示词只代表你的设计，不代表本项目立场，也不能把这场非临床演示变成医疗诊断。请对自己写的提示词负责。</p>
+        </div>
+        <div class="lab-vars">
+          <h2>占位符</h2>
+          <p class="lab-var-line"><strong>来访者提示词</strong><code>{{subjectLabel}}</code></p>
+          <p class="lab-var-line"><strong>承接语提示词</strong><code>{{topic}}</code> · <code>{{styleInstruction}}</code> · <code>{{styleLabel}}</code> · <code>{{style}}</code></p>
+          <p class="lab-var-line"><strong>报告提示词</strong>无需占位符；材料与分数由程序附上。</p>
+          <p class="lab-var-line">拼错的占位符会原样保留，方便你一眼看到。</p>
+        </div>
+        <div class="lab-note">
+          <h2>省心做法</h2>
+          <p>先改一两个问题试试；也可以下载 JSON 备份、分享给朋友，或以后再导入。</p>
+          <p>人类专家模式会把这里的开放问题当作“参考问题”，你可以照读，也可以完全自由提问。</p>
+        </div>
+      </aside>
+      <form id="customize-form" class="editor-card" novalidate>
+        <section class="editor-section" aria-labelledby="editor-title">
+          <h2 id="editor-title">01 · 方案名 <small>NAME & NOTE</small></h2>
+          <p class="editor-help">只保存在这个浏览器里；开始会话时会生成一份快照存进会话 JSON。</p>
+          <label class="field" for="customize-name">
+            <span class="field-label">方案名称 <span class="field-note">≤ 80 字</span></span>
+            <input id="customize-name" type="text" maxlength="80" value="${esc(draft.name ?? '')}" placeholder="例如：我的临床访谈 Beta" />
+          </label>
+          <label class="field" for="customize-description">
+            <span class="field-label">一句话说明 <span class="field-note">≤ 600 字</span></span>
+            <textarea id="customize-description" rows="2" maxlength="600" placeholder="这版方案想关注什么？">${esc(draft.description ?? '')}</textarea>
+          </label>
+        </section>
+
+        <section class="editor-section" aria-labelledby="editor-questions-title">
+          <h2 id="editor-questions-title">02 · 开放问题 <small>OPEN QUESTIONS · ${draft.openQuestions.length} / 12</small></h2>
+          <p class="editor-help">按顺序出现。每题需要「温暖联盟」与「中立边界」两个版本；若为人类来访者写了单独措辞，会在人类来访者时优先使用。</p>
+          ${questionHtml || '<p class="editor-help">还没有问题。至少加一个问题。</p>'}
+          <button class="editor-button add-question-button" type="button" data-action="add-custom-question">＋ 添加一个问题</button>
+        </section>
+
+        <section class="editor-section" aria-labelledby="editor-prompts-title">
+          <h2 id="editor-prompts-title">03 · 系统提示词 <small>SYSTEM PROMPTS</small></h2>
+          <p class="editor-help">只改 AI 诊断师的提示词；人类专家模式不调用这些提示词。若使用自定义问题但保留默认提示词，{{topic}}、{{subjectLabel}} 等会自动换成你的新内容。</p>
+          ${promptDefs
+            .map(
+              (item) => `
+            <div class="prompt-card">
+              <h3>${esc(item.title)}</h3>
+              <p class="prompt-help">${item.help}</p>
+              <label class="field">
+                <span class="field-label">提示词内容 <span class="field-note">${item.key}</span></span>
+                <textarea data-prompt-field="${item.key}" rows="${item.rows}" maxlength="16000"
+                  aria-label="${esc(item.title)}">${esc(prompts[item.key] ?? '')}</textarea>
+              </label>
+            </div>`,
+            )
+            .join('')}
+        </section>
+
+        <p class="editor-error" id="customize-error" role="alert" hidden></p>
+        <div class="editor-actions">
+          <button class="editor-button is-primary" id="save-protocol-button" type="submit">保存并启用 →</button>
+          <a class="editor-button" href="#/">取消</a>
+          <span class="editor-spacer"></span>
+          <button class="editor-button" type="button" data-action="export-protocol">下载 JSON</button>
+          <button class="editor-button" type="button" data-action="import-protocol">导入 JSON</button>
+          <button class="editor-button" type="button" data-action="reset-custom-editor">载入内置内容</button>
+        </div>
+        <p class="editor-footnote">提示词是你的设计，不是本项目的官方量表或临床建议。自定义协议不会修改 GAD-7 / PHQ-9 的评分规则，也不会移除报告外层的非临床边界。</p>
+        <input id="customize-import-file" type="file" accept="application/json,.json" hidden />
+      </form>
+    </div>`;
+  document.title = '自定义协议 · 硅基躺椅';
+}
+
+function syncCustomProtocolDraftFromDom() {
+  const draft = state.protocolDraft;
+  const form = $('#customize-form');
+  if (!draft || !form) return;
+  const name = $('#customize-name');
+  const description = $('#customize-description');
+  if (name) draft.name = name.value;
+  if (description) draft.description = description.value;
+  for (const el of $$('[data-q-index]', form)) {
+    const index = Number(el.dataset.qIndex);
+    const field = el.dataset.qField;
+    if (!Number.isInteger(index) || !draft.openQuestions[index] || !field) continue;
+    draft.openQuestions[index][field] = el.value;
+  }
+  for (const el of $$('[data-prompt-field]', form)) {
+    if (!draft.prompts) draft.prompts = {};
+    draft.prompts[el.dataset.promptField] = el.value;
+  }
+}
+
+async function handleCustomizeSubmit(event) {
+  event.preventDefault();
+  if (state.busy) return;
+  syncCustomProtocolDraftFromDom();
+  const draft = state.protocolDraft;
+  let problem = '';
+  if (!draft.name?.trim()) problem = '先给这个方案起一个名字。';
+  else if (!Array.isArray(draft.openQuestions) || !draft.openQuestions.length) {
+    problem = '至少保留一个问题。';
+  } else {
+    for (let i = 0; i < draft.openQuestions.length; i += 1) {
+      const q = draft.openQuestions[i];
+      if (!q.warm?.trim() || !q.neutral?.trim()) {
+        problem = `第 ${i + 1} 个问题需要同时填写「温暖联盟」和「中立边界」两个版本。`;
+        break;
+      }
+    }
+  }
+  if (problem) {
+    setCustomizeError(problem);
+    return;
+  }
+  setCustomizeError('');
+  const button = $('#save-protocol-button');
+  const original = button?.textContent;
+  state.busy = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = '正在保存…';
+  }
+  try {
+    const data = await api('/api/protocol-normalize', {
+      method: 'POST',
+      body: { protocolConfig: draft },
+    });
+    state.customProtocol = data.protocolConfig;
+    state.protocolDraft = cloneProtocol(data.protocolConfig);
+    storeCustomProtocol(state.customProtocol);
+    renderProtocolBanner();
+    state.busy = false;
+    showToast('自定义协议已启用，下一场访谈生效。');
+    location.hash = '#/';
+  } catch (error) {
+    state.busy = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = original ?? '保存并启用 →';
+    }
+    setCustomizeError(error.message);
+  }
+}
+
+async function handleCustomizeImport(file) {
+  if (!file) return;
+  let raw;
+  try {
+    raw = JSON.parse(await file.text());
+  } catch {
+    setCustomizeError('这个文件不是有效的 JSON 协议文件。');
+    return;
+  }
+  try {
+    const data = await api('/api/protocol-normalize', {
+      method: 'POST',
+      body: { protocolConfig: raw },
+    });
+    state.protocolDraft = data.protocolConfig;
+    renderCustomize();
+    showToast('已载入 JSON。确认内容后点「保存并启用」。');
+  } catch (error) {
+    setCustomizeError(error.message);
+  }
+}
+
+function exportCustomProtocol() {
+  const draft = state.protocolDraft;
+  if (!draft) return;
+  syncCustomProtocolDraftFromDom();
+  const slug = String(draft.name || 'protocol')
+    .trim()
+    .replace(/[\\/:*?"<>|\s]+/g, '-')
+    .slice(0, 50) || 'protocol';
+  const blob = new Blob([`${JSON.stringify(draft, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+  downloadBlob(blob, `silicon-couch-protocol-${slug}.json`);
+  showToast('协议 JSON 已开始下载。');
+}
+
+function addCustomQuestion() {
+  syncCustomProtocolDraftFromDom();
+  const draft = state.protocolDraft;
+  if (!draft) return;
+  if (draft.openQuestions.length >= 12) {
+    showToast('最多 12 个开放问题。');
+    return;
+  }
+  const index = draft.openQuestions.length;
+  draft.openQuestions.push({
+    id: `custom-${Date.now().toString(36)}-${index + 1}`,
+    topic: `新问题 ${index + 1}`,
+    warm: '',
+    neutral: '',
+    warmHuman: '',
+    neutralHuman: '',
+  });
+  renderCustomize();
+  window.requestAnimationFrame(() => {
+    const card = $(`[data-qcard="${index}"]`);
+    card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card?.querySelector('[data-q-field="warm"]')?.focus({ preventScroll: true });
+  });
+}
+
+function removeCustomQuestion(index) {
+  syncCustomProtocolDraftFromDom();
+  const draft = state.protocolDraft;
+  if (!draft) return;
+  if (draft.openQuestions.length <= 1) {
+    showToast('至少保留一个问题。');
+    return;
+  }
+  draft.openQuestions.splice(index, 1);
+  renderCustomize();
+}
+
+function useReferenceQuestion(index) {
+  const session = state.session;
+  const question = protocolQuestionList(session)[index];
+  const textarea = $('#expert-message');
+  if (!question || !textarea) return;
+  const warm = session.subject.kind === 'human' ? question.warmHuman || question.warm : question.warm;
+  const neutral =
+    session.subject.kind === 'human' ? question.neutralHuman || question.neutral : question.neutral;
+  textarea.value = session.style === 'warm' ? warm : neutral;
+  textarea.focus();
+  textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  showToast('已填入参考问题，你可以继续修改后再发送。');
+}
+
+function disableCustomProtocol() {
+  if (!state.customProtocol) return;
+  if (
+    !window.confirm(
+      '停用自定义协议，改用内置协议吗？\n浏览器里保存的自定义方案会被移除；想保留的话，请先在编辑器里下载 JSON。',
+    )
+  ) {
+    return;
+  }
+  state.customProtocol = null;
+  storeCustomProtocol(null);
+  renderProtocolBanner();
+  if (state.view === 'customize') {
+    state.protocolDraft = cloneProtocol(state.protocolDefaults);
+    renderCustomize();
+    showToast('已改用内置协议。');
+  } else {
+    showToast('已改用内置协议。');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Events
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1360,6 +2165,15 @@ function bindEvents() {
       syncFormToConfig();
       state.config.subjectType = subjectButton.dataset.subjectType === 'human' ? 'human' : 'ai';
       updateSubjectPanels();
+      persistConfig();
+      return;
+    }
+
+    const examinerButton = event.target.closest('[data-examiner-type]');
+    if (examinerButton) {
+      syncFormToConfig();
+      state.config.examinerType = examinerButton.dataset.examinerType === 'human' ? 'human' : 'ai';
+      updateExaminerPanels();
       persistConfig();
       return;
     }
@@ -1403,11 +2217,41 @@ function bindEvents() {
       window.print();
     } else if (action === 'delete-session') {
       void deleteSession(actionEl.dataset.id);
+    } else if (action === 'open-customize') {
+      location.hash = '#/customize';
+    } else if (action === 'disable-custom-protocol') {
+      disableCustomProtocol();
+    } else if (action === 'use-reference-question') {
+      useReferenceQuestion(Number(actionEl.dataset.index));
+    } else if (action === 'finish-expert-interview') {
+      void finishExpertInterview();
+    } else if (action === 'add-custom-question') {
+      addCustomQuestion();
+    } else if (action === 'remove-custom-question') {
+      removeCustomQuestion(Number(actionEl.dataset.index));
+    } else if (action === 'reset-custom-editor') {
+      if (window.confirm('把编辑器内容恢复为内置协议吗？尚未保存的修改会丢失。')) {
+        state.protocolDraft = cloneProtocol(state.protocolDefaults);
+        renderCustomize();
+        showToast('已载入内置协议内容；点「保存并启用」生效。');
+      }
+    } else if (action === 'export-protocol') {
+      exportCustomProtocol();
+    } else if (action === 'import-protocol') {
+      $('#customize-import-file')?.click();
     }
   });
 
   document.addEventListener('input', (event) => {
     if (!state.config) return;
+    if (event.target.id === 'expert-report') {
+      state.expertReportDraft = event.target.value;
+      return;
+    }
+    if (event.target.closest?.('#customize-form')) {
+      syncCustomProtocolDraftFromDom();
+      return;
+    }
     if (event.target.closest('#intake-form')) {
       syncFormToConfig();
       persistConfig();
@@ -1417,6 +2261,12 @@ function bindEvents() {
   document.addEventListener('change', (event) => {
     if (!state.config) return;
     const target = event.target;
+    if (target.id === 'customize-import-file') {
+      const file = target.files?.[0];
+      target.value = '';
+      void handleCustomizeImport(file);
+      return;
+    }
     if (target.matches?.('select[data-field="presetId"]')) {
       applyPreset(target.dataset.role, target.value);
     }
@@ -1436,7 +2286,14 @@ function bindEvents() {
   document.addEventListener('submit', (event) => {
     if (event.target.id === 'intake-form') {
       void handleStart(event);
-    } else if (event.target.matches?.('#composer-interview, #composer-scale')) {
+    } else if (event.target.id === 'customize-form') {
+      event.preventDefault();
+      void handleCustomizeSubmit(event);
+    } else if (
+      event.target.matches?.(
+        '#composer-interview, #composer-scale, #composer-expert, #composer-expert-report',
+      )
+    ) {
       void handleComposerSubmit(event);
     }
   });
@@ -1445,7 +2302,7 @@ function bindEvents() {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       const textarea = event.target.closest?.('textarea');
       const form = textarea?.closest?.('form');
-      if (form && ['composer-interview', 'composer-scale'].includes(form.id)) {
+      if (form && ['composer-interview', 'composer-scale', 'composer-expert', 'composer-expert-report'].includes(form.id)) {
         event.preventDefault();
         form.requestSubmit();
       }
@@ -1479,8 +2336,16 @@ async function boot() {
   }
 
   state.config = loadConfig();
+  try {
+    const protocolData = await api('/api/protocol-defaults');
+    state.protocolDefaults = protocolData.protocolConfig;
+  } catch {
+    state.protocolDefaults = null;
+  }
+  state.customProtocol = loadCustomProtocol();
   initProviderCards();
   populateFormFromConfig();
+  renderProtocolBanner();
 
   const githubLink = $('#github-link');
   if (githubLink && state.meta.repositoryUrl) {

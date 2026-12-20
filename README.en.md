@@ -11,7 +11,8 @@ Pick a model to be the interviewer, then pick who sits opposite: another model's
 
 ## Highlights
 
-- **Choose your interviewer API.** OpenAI, DeepSeek, OpenRouter, Anthropic, Google Gemini, or any OpenAI Chat Completions-compatible endpoint (Ollama, LM Studio, vLLM, a custom gateway).
+- **Choose your interviewer — a model, or yourself.** OpenAI, DeepSeek, OpenRouter, Anthropic, Google Gemini, or any OpenAI Chat Completions-compatible endpoint (Ollama, LM Studio, vLLM, a custom gateway). Or switch to **Expert mode** and conduct the interview, end it, and write the report yourself.
+- **Editable protocol.** Up to 12 open questions, warm/neutral wording and human-specific variants, plus the subject, reflection, and report system prompts — editable in the built-in **Protocol Lab**, persisted in the browser, snapshotted into each session, and importable/exportable as JSON.
 - **A silicon or carbon subject.** Another chat model via API, or a human answering step by step in the browser.
 - **Fixed protocol, flexible wording.** Six open questions and standardised items are code; the interviewer model writes brief empathic/neutral bridges between questions and the final report.
 - **Two relational frames.** Warm alliance vs. neutral boundary, inspired by the original *When AI Takes the Couch* study.
@@ -35,6 +36,10 @@ Open <http://127.0.0.1:4317>. Click **“没有 API Key？先看一场离线演�
 
 Change the port with `PORT=4318 node src/server.mjs` (PowerShell: `$env:PORT=4318; node src/server.mjs`). By default the server binds `127.0.0.1` only.
 
+**Expert mode.** On the home screen, pick “我来当诊断师 · 专家”. You ask freely, the AI or human subject replies, you decide when to end the open interview, then GAD‑7 (+ optional PHQ‑9) is administered and deterministically scored, and you write the report in a Markdown editor (scores are shown; a template is prefilled). No interviewer API key is needed. “Reference questions” from the active protocol can be inserted with one click. GAD‑7/PHQ‑9 items, scoring and the outer non-clinical boundary remain fixed.
+
+**Your own questions and prompts.** Open “自定义协议” to edit questions and three system prompts with `{{topic}}`, `{{subjectLabel}}`, `{{styleInstruction}}`, `{{styleLabel}}` and `{{style}}` placeholders. Saved protocols live in `localStorage` and are snapshotted into session JSON; old sessions keep their own snapshot. Only the protocol scaffold is editable — scales, scoring and boundary notes are not. Implementation notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## How it works
 
 1. **Interview** — the interviewer model writes a 1–2 sentence bridge to the scripted six questions (warm or neutral style); the subject answers. The canonical question is always appended by code.
@@ -48,6 +53,8 @@ See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the protocol and references, [docs/
 API keys stay in the browser (in memory / `sessionStorage`; `localStorage` only if you tick «remember»), are sent per request to the chosen provider, and are never written to `data/sessions/`. Transcripts and reports are plaintext local JSON; delete them from the UI or by removing `data/sessions/*.json`. No telemetry, no third-party scripts, no fonts fetched from a CDN.
 
 This is not a validated instrument or a replication of the source paper. Models may refuse the client role, misunderstand items, or respond differently across providers and versions. Do not use it for diagnosis, screening, hiring, or any high-impact decision. Human participants must understand the non-clinical, role-play format and can stop at any time. If you are in crisis, contact local emergency services or a trusted person.
+
+**MBTI for AI?** An unofficial, MBTI-inspired four-dimension preference explorer is technically feasible and could be a fun optional module, but it must not be presented as a real personality assessment of an AI. The official MBTI® items are copyrighted/trademarked, the open OEJTS alternative is CC BY‑NC‑SA (not public domain), and LLM scores are prompt- and version-sensitive. See [docs/MBTI-FEASIBILITY.md](docs/MBTI-FEASIBILITY.md) (Chinese) for the licensing, validity and design analysis — MBTI is **not** part of v0.3.
 
 ## Reference
 

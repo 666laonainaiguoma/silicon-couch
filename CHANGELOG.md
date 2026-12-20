@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 2026-12-20
+
+### Added
+
+- **Expert mode / 人类专家诊断师.** Switch the interviewer from AI to “我来当诊断师 · 专家”: ask freely (AI or human subject), end the open interview whenever you like, complete the deterministic GAD‑7 / optional PHQ‑9, and write the observation report yourself in a prefilled Markdown editor. The UI gives one-click “reference questions” from the active protocol and labels the report `HUMAN EXAMINER`. No examiner API key or examiner model call is used.
+- **Protocol Lab / 自定义问题与提示词.** Edit the protocol name & description, 1–12 open questions (topic, warm/neutral text, optional human-specific variants), and three system prompts (subject, interviewer reflection, report). Placeholders `{{subjectLabel}}`, `{{topic}}`, `{{styleInstruction}}`, `{{styleLabel}}`, `{{style}}`. Browser-persisted, JSON import/export, normalized server-side, snapshotted into every new session.
+- New APIs: `GET /api/protocol-defaults`, `POST /api/protocol-normalize`, `POST /api/sessions/:id/examiner-message`, `/finish-interview`, `/examiner-report`; new engine helpers `examinerMessageSession`, `finishExpertInterview`, `submitExaminerReport`, `awaitingHumanInput`.
+- `docs/MBTI-FEASIBILITY.md`: licensing, validity, AI-specific concerns and a concrete design proposal for an unofficial MBTI-style four-dimension preference explorer. **Not** shipped as a scale in this release.
+- Browser QA (headless Edge via CDP) covering custom protocol edit → save → reload → expert session → manual Q&A → scales → handwritten report → export → history; 47 automated tests (7 new).
+
+### Changed
+
+- Session JSON now includes a full `protocolConfig` snapshot and `examiner.kind` (`ai` | `human`); report has `author: "human"` and `examinerModel: null` for expert reports. Old sessions without those fields still load with built-in defaults and AI-examiner behaviour.
+- `GET /api/sessions` summaries add `examinerKind`, `protocolName`; history shows “专家主持” and a custom protocol name when applicable. Report/export markdown identifies human-written reports.
+- Fixed scale items, scoring, consent and the outer non-clinical boundary are intentionally not editable; custom prompt content is treated as user-authored, HTML-escaped text.
+
 ## 0.2.0 — 2026-12-20
 
 ### Added

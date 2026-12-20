@@ -10,12 +10,19 @@ import {
   createDemoSession,
   createSession,
   decorateSession,
+  examinerMessageSession,
+  finishExpertInterview,
   normalizeProviderConfig,
   replySession,
+  submitExaminerReport,
   summarizeSession,
 } from './engine.mjs';
 import { PROVIDER_PRESETS, ProviderError, testProvider } from './providers.mjs';
-import { getProtocolInfo } from './protocols.mjs';
+import {
+  getDefaultProtocolConfig,
+  getProtocolInfo,
+  normalizeCustomProtocolConfig,
+} from './protocols.mjs';
 import { renderReportMarkdown, reportFilename } from './report.mjs';
 import { AppError } from './errors.mjs';
 
@@ -263,6 +270,18 @@ export async function createAppServer(options = {}) {
       return;
     }
 
+    if (pathname === '/api/protocol-defaults' && method === 'GET') {
+      sendJson(res, 200, { protocolConfig: getDefaultProtocolConfig() });
+      return;
+    }
+
+    if (pathname === '/api/protocol-normalize' && method === 'POST') {
+      const body = await readJson(req);
+      const protocolConfig = normalizeCustomProtocolConfig(body.protocolConfig ?? body);
+      sendJson(res, 200, { protocolConfig });
+      return;
+    }
+
     if (pathname === '/api/sessions' && method === 'GET') {
       const sessions = await store.list();
       sendJson(res, 200, { sessions: sessions.map(summarizeSession) });
@@ -351,6 +370,41 @@ export async function createAppServer(options = {}) {
         const next = await withLock(id, async () => {
           const session = await store.load(id);
           const updated = replySession(session, body);
+          await store.save(updated);
+          return updated;
+        });
+        sendJson(res, 200, { session: decorateSession(next) });
+        return;
+      }
+
+      if (action === 'examiner-message' && method === 'POST') {
+        const body = await readJson(req);
+        const next = await withLock(id, async () => {
+          const session = await store.load(id);
+          const updated = examinerMessageSession(session, body);
+          await store.save(updated);
+          return updated;
+        });
+        sendJson(res, 200, { session: decorateSession(next) });
+        return;
+      }
+
+      if (action === 'finish-interview' && method === 'POST') {
+        const next = await withLock(id, async () => {
+          const session = await store.load(id);
+          const updated = finishExpertInterview(session);
+          await store.save(updated);
+          return updated;
+        });
+        sendJson(res, 200, { session: decorateSession(next) });
+        return;
+      }
+
+      if (action === 'examiner-report' && method === 'POST') {
+        const body = await readJson(req);
+        const next = await withLock(id, async () => {
+          const session = await store.load(id);
+          const updated = submitExaminerReport(session, body);
           await store.save(updated);
           return updated;
         });

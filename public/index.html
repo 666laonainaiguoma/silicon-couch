@@ -33,6 +33,7 @@
       </a>
       <nav class="site-nav" aria-label="站点导航">
         <button class="nav-link" type="button" data-action="go-method">它是什么</button>
+        <a class="nav-link" href="#/customize">自定义协议</a>
         <button class="nav-link" type="button" data-action="open-about">边界说明</button>
         <a class="nav-github" id="github-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
           GitHub <span aria-hidden="true">↗</span>
@@ -68,7 +69,8 @@
             </p>
 
             <p class="hero-desc">
-              六个开放问题，一套可选的量表，一位由你挑选模型的诊断师。<br class="desktop-only" />
+              <span id="hero-question-count">六个开放问题</span>，一套可选的量表，一位由你挑选模型的诊断师——<br class="desktop-only" />
+              或者，<em>由你亲自来当。</em><br class="desktop-only" />
               没有病历，没有处方——只有一次被认真听完的谈话。
             </p>
 
@@ -110,13 +112,50 @@
             </div>
 
             <form id="intake-form" novalidate>
+              <div class="protocol-bar" id="protocol-bar">
+                <span class="protocol-bar-copy">
+                  <span class="protocol-bar-kicker">INTERVIEW SCRIPT</span>
+                  <span class="protocol-bar-name"><span id="protocol-name">PsAIch 风格访谈 · 轻量版</span><span class="protocol-badge" id="protocol-badge" hidden>自定义</span></span>
+                </span>
+                <span class="protocol-bar-actions">
+                  <button class="text-button protocol-edit" type="button" data-action="open-customize" id="protocol-edit-button">自定义问题与提示词 →</button>
+                  <button class="text-button protocol-disable" type="button" data-action="disable-custom-protocol" id="protocol-disable-button" hidden>停用</button>
+                </span>
+              </div>
+
               <section class="intake-step" aria-labelledby="examiner-heading">
                 <div class="step-heading">
                   <span class="step-number">01</span>
                   <h3 id="examiner-heading">诊断师</h3>
-                  <span class="step-help">负责回应，并写下观察</span>
+                  <span class="step-help" id="examiner-step-help">负责回应，并写下观察</span>
                 </div>
-                <div id="provider-examiner" class="provider-card"></div>
+
+                <div class="segmented examiner-switch" role="group" aria-label="诊断师类型">
+                  <button type="button" class="segment is-active" data-examiner-type="ai" aria-pressed="true">
+                    <span class="segment-icon" aria-hidden="true">◉</span>
+                    AI 模型
+                  </button>
+                  <button type="button" class="segment" data-examiner-type="human" aria-pressed="false">
+                    <span class="segment-icon" aria-hidden="true">✎</span>
+                    我来当诊断师 · 专家
+                  </button>
+                </div>
+
+                <div id="examiner-ai-panel">
+                  <div id="provider-examiner" class="provider-card"></div>
+                </div>
+
+                <div id="examiner-human-panel" class="subject-panel expert-intro" hidden>
+                  <p class="human-intro-kicker">这次，由你来听。</p>
+                  <p>
+                    你亲自主持开放访谈：自由提问、追问、回应，自己决定何时结束。之后量表由程序逐题施测、确定性计分，观察报告由你执笔。
+                  </p>
+                  <p class="expert-intro-note">AI 诊断师不会介入这一步；你对提问和报告负责。</p>
+                  <label class="field" for="examiner-name">
+                    <span class="field-label">你的显示名</span>
+                    <input id="examiner-name" type="text" maxlength="40" placeholder="人类诊断师" autocomplete="nickname" />
+                  </label>
+                </div>
               </section>
 
               <section class="intake-step" aria-labelledby="subject-heading">
@@ -145,7 +184,7 @@
                   <div class="human-intro">
                     <p class="human-intro-kicker">请坐。这里没有白大褂。</p>
                     <p>
-                      你会一个接一个回答六个开放问题，然后做 <strong>7–16 道</strong> 四选一的小题。全程用中文，可以走神，可以停顿，也可以随时离开。
+                      你会一个接一个回答<span id="human-question-count">六个开放问题</span>，然后做 <strong>7–16 道</strong> 四选一的小题。全程用中文，可以走神，可以停顿，也可以随时离开。
                     </p>
                   </div>
                   <label class="field" for="human-name">
@@ -241,6 +280,7 @@
               </p>
               <p>
                 硅基躺椅把那个实验里最核心的几步，做成了一张任何人都能坐上来、任何模型都能换着用的躺椅。
+                诊断师可以是模型，也可以是<span class="stamp-word">你自己</span>；有经验的人还可以改问题与提示词，写自己的协议。
               </p>
             </div>
 
@@ -274,6 +314,11 @@
             </blockquote>
           </div>
         </section>
+      </section>
+
+      <!-- ───────────────────────────── CUSTOMIZE ───────────────────────────── -->
+      <section id="view-customize" class="view" data-view="customize" hidden>
+        <div id="customize-root"></div>
       </section>
 
       <!-- ────────────────────────────── SESSION ────────────────────────────── -->
@@ -361,6 +406,10 @@
           <h3>它不诊断</h3>
           <p>
             它不提供医疗、心理治疗或诊断意见。量表分数只是角色自评的总分对照人类参考带的位置；对 AI 没有临床意义，对人类也不构成诊断。若你正经历困扰，请联系你信任的人或当地专业支持；若有伤害自己的念头，请立即联系当地急救或危机热线。
+          </p>
+          <h3>专家模式与自定义协议</h3>
+          <p>
+            你可以切换“我来当诊断师”：由你自由提问、决定何时结束访谈，并亲手撰写观察报告。你还可以在“自定义协议”里改写开放问题、各风格措辞，以及来访者系统提示词、诊断师承接语提示词和报告系统提示词。GAD-7 / PHQ-9 的条目、计分参考带和外层非临床边界保持固定；自定义提示词不代表本项目的立场，也不能把这场演示变成医疗诊断。
           </p>
           <h3>你的数据在哪</h3>
           <p>

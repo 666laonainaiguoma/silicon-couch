@@ -54,7 +54,13 @@ export function renderReportMarkdown(session) {
   lines.push('| 项目 | 内容 |');
   lines.push('| --- | --- |');
   lines.push(`| 会谈编号 | \`${session.id}\` |`);
-  lines.push(`| 诊断师 | ${session.examiner.label}（${session.examiner.provider.model}） |`);
+  lines.push(
+    session.examiner.kind === 'human'
+      ? `| 诊断师 | ${session.examiner.label}（人类专家，自己主持访谈并执笔） |`
+      : `| 诊断师 | ${session.examiner.label}（${session.examiner.provider.model}） |`,
+  );
+  if (session.protocolConfig) lines.push(`| 访谈方案 | ${session.protocolConfig.name} |`);
+  if (session.report?.author === 'human') lines.push('| 报告执笔 | 人类诊断师（非模型生成） |');
   lines.push(`| 来访者 | ${session.subject.label} · ${kindLabel(session)} |`);
   lines.push(`| 关系框架 | ${style} |`);
   lines.push(`| 开始时间 | ${dateLabel(session)} |`);
