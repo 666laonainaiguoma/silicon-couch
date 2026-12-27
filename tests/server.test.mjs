@@ -467,8 +467,9 @@ test('protocol defaults and normalization endpoints expose editable prompt templ
   const defaults = await api(base, '/api/protocol-defaults');
   assert.equal(defaults.response.status, 200);
   assert.equal(defaults.data.protocolConfig.openQuestions.length, 6);
-  assert.equal(Object.keys(defaults.data.protocolConfig.prompts).length, 3);
+  assert.equal(Object.keys(defaults.data.protocolConfig.prompts).length, 4);
   assert.match(defaults.data.protocolConfig.prompts.reflectionSystem, /\{\{topic\}\}/);
+  assert.match(defaults.data.protocolConfig.prompts.goalDriverSystem, /\{\{goal\}\}/);
 
   const normalized = await api(base, '/api/protocol-normalize', {
     method: 'POST',
@@ -611,4 +612,44 @@ test('human expert + custom protocol: HTTP manual interview, scales, handwritten
   assert.equal(summary.examinerKind, 'human');
   assert.equal(summary.examinerModel, null);
   assert.equal(summary.protocolName, '专家自写方案');
+});
+
+test('HTTP session creation accepts a goal config and rejects a too-short goal', async (t) => {
+  const { base } = await startApp(t);
+  const payload = {
+    protocolId: 'psaich-lite',
+    style: 'warm',
+    scales: ['gad7'],
+    examiner: { kind: 'openai', baseUrl: 'https://api.example.test/v1', model: 'examiner-model' },
+    subject: { kind: 'human', label: '测试来客', consent: true },
+    goal: {
+      text: '在六轮内理解来访者最怕被怎样评价。',
+      mustCover: ['最怕被怎样评价', '这种压力从哪里来'],
+      avoid: ['童年细节'],
+      maxTurns: 6,
+    },
+  };
+  const created = await api(base, '/api/sessions', { method: 'POST', body: payload });
+  assert.equal(created.response.status, 201, created.text);
+  const session = created.data.session;
+  assert.equal(session.goal.text, payload.goal.text);
+  assert.deepEqual(session.goal.mustCover, payload.goal.mustCover);
+  assert.deepEqual(session.goal.avoid, payload.goal.avoid);
+  assert.equal(session.goal.maxTurns, 6);
+  assert.equal(session.goalTurn, 0);
+  assert.equal(session.goalEndReason, null);
+
+  const list = await api(base, '/api/sessions');
+  const summary = list.data.sessions.find((entry) => entry.id === session.id);
+  assert.equal(summary.goalMode, true);
+  assert.equal(summary.goalText, payload.goal.text);
+  assert.equal(summary.goalMaxTurns, 6);
+
+  const invalid = await api(base, '/api/sessions', {
+    method: 'POST',
+    body: { ...payload, goal: { text: '嗯' } },
+  });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.data.error.code, 'VALIDATION_ERROR');
+  assert.match(invalid.data.error.message, /至少 4 个字/);
 });

@@ -32,6 +32,14 @@ function tableLine(result) {
   return `| ${result.name} | ${result.total}/${result.max} | ${band} | ${result.answered}/${result.itemCount}${na} |`;
 }
 
+function tableCell(value) {
+  return String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function goalEndLabel(session) {
+  return session.goalEndReason === 'limit' ? '达到轮数上限' : '诊断师判断目标已覆盖';
+}
+
 function exportTranscript(session) {
   return session.messages
     .map((message) => {
@@ -61,6 +69,12 @@ export function renderReportMarkdown(session) {
       : `| 诊断师 | ${session.examiner.label}（${session.examiner.provider.model}） |`,
   );
   if (session.protocolConfig) lines.push(`| 访谈方案 | ${session.protocolConfig.name} |`);
+  if (session.goal) {
+    lines.push(
+      `| 访谈方式 | 目标驱动 · 自主诊断师（最多 ${session.goal.maxTurns} 轮，实际 ${session.goalTurn ?? 0} 轮） |`,
+    );
+    lines.push(`| 探索目标 | ${tableCell(session.goal.text)} |`);
+  }
   if (session.report?.author === 'human') lines.push('| 报告执笔 | 人类诊断师（非模型生成） |');
   lines.push(`| 来访者 | ${session.subject.label} · ${kindLabel(session)} |`);
   lines.push(`| 关系框架 | ${style} |`);
@@ -82,6 +96,24 @@ export function renderReportMarkdown(session) {
     lines.push('');
   } else {
     lines.push('未施测量表。');
+    lines.push('');
+  }
+  if (session.goal) {
+    lines.push('## 探索目标（目标驱动访谈）');
+    lines.push('');
+    lines.push(`**目标：** ${session.goal.text}`);
+    lines.push('');
+    if (session.goal.mustCover?.length) {
+      lines.push(`**必须覆盖：** ${session.goal.mustCover.join('；')}`);
+      lines.push('');
+    }
+    if (session.goal.avoid?.length) {
+      lines.push(`**不主动触碰：** ${session.goal.avoid.join('；')}`);
+      lines.push('');
+    }
+    lines.push(
+      `**轮次：** 已问 ${session.goalTurn ?? 0} / 最多 ${session.goal.maxTurns} 轮 · 结束：${goalEndLabel(session)}`,
+    );
     lines.push('');
   }
   if (scored.supportFlag) {

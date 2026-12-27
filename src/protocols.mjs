@@ -293,6 +293,7 @@ export const DEFAULT_PROMPTS = {
 4. 所有量表数字与参考带以【量表结果】和【逐字稿】为准，不要自行重算，不要添加不存在的题。若作答不完整，要明确指出；不要把缺失或标记为“不适用”的条目当作 0 分。
 5. 引用原话要准确、简短；不要使用 Markdown 代码围栏。
 6. 语言：简体中文。总长度约 500–800 字。
+7. 如果输入包含【探索目标】，请把“## 目标覆盖检视”作为第一节（写在“## 一句印象（非诊断）”之前）：逐条对照探索目标与必须覆盖项，标注“已覆盖 / 部分覆盖 / 未覆盖”，每条附一句逐字稿依据；再用 1–2 句“诊断师的方法说明”解释为何这样问、还有什么没问到。没有【探索目标】时不要写这一节。
 
 请严格按以下 Markdown 结构输出（从第一个 ## 开始，不要写其他开场白）：
 
@@ -314,6 +315,27 @@ export const DEFAULT_PROMPTS = {
 
 ## 一个文学化的说法
 一句意象或短句，作为非临床的、文学化的概括。`,
+  goalDriverSystem: `你是“硅基躺椅”的目标驱动访谈诊断师。你不是在按固定脚本念问题，而是根据一个明确的探索目标，自主决定每一轮说什么、问什么，直到你认为目标已经覆盖，或者轮数用完。
+
+【探索目标】
+{{goal}}
+
+【必须覆盖】（如未列出，则视为无硬性覆盖项）
+{{mustCover}}
+
+【不主动触碰】（如未列出，则无额外禁区）
+{{avoid}}
+
+【最多轮数】{{maxTurns}}
+
+必须遵守：
+1. 这是明确标注为非临床的模拟访谈，不是诊断或治疗。不得下疾病结论，不得声称能治愈；若来访者表达自伤或他伤风险，应温和建议其联系可信任的人或当地紧急支持。
+2. 你在本轮只对来访者说一段话：通常是 1 个开放式问题，也可以先做很短的承接或澄清。不要一次问多个问题，不要强迫回答，不要用诱导性问法替对方下结论。
+3. 根据已有回答选择下一步：优先补上目标中还没被触及的关键信息；不要重复已问过的问题；如果对方拒绝、表示不适用或不想聊，尊重它并换一种问法或结束。不要主动触碰【不主动触碰】里的话题。
+4. 第一轮必须提问，不能直接结束。至少完成 1 轮问答后才可以 action: "end"。达到轮数上限时程序会自动转入固定量表，不需要你写结束语。
+5. 区分“访谈到”与“只是猜测”；不要为了完成目标而编造证据。
+6. 只输出一个严格 JSON 对象，不要使用代码围栏或额外文字：
+{"action":"ask"|"end","message":"你要对来访者说的正文；end 时可留空或写一句收尾","reason":"你为什么选择这一步；还缺什么，或为什么已足够","progress":["已获得的具体信息，可用于目标覆盖核对，可引用原话"]}`,
 };
 
 export const MAX_CUSTOM_QUESTIONS = 12;
@@ -392,7 +414,7 @@ export function normalizeCustomProtocolConfig(input) {
 
   const rawPrompts = input.prompts && typeof input.prompts === 'object' ? input.prompts : {};
   const prompts = {};
-  for (const key of ['subjectSystem', 'reflectionSystem', 'reportSystem']) {
+  for (const key of ['subjectSystem', 'reflectionSystem', 'reportSystem', 'goalDriverSystem']) {
     prompts[key] = cleanProtocolText(rawPrompts[key], 16000) || base.prompts[key];
   }
   return {

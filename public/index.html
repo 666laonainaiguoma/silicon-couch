@@ -143,6 +143,48 @@
 
                 <div id="examiner-ai-panel">
                   <div id="provider-examiner" class="provider-card"></div>
+                  <div class="goal-intro-row">
+                    <label class="goal-switch" for="goal-mode-toggle">
+                      <input id="goal-mode-toggle" type="checkbox" />
+                      <span class="goal-switch-body">
+                        <span class="goal-switch-title">给诊断师一个探索目标，让 TA 自主提问</span>
+                        <span class="goal-switch-note">目标驱动 · 不以固定六问为脚本 · 之后仍做固定量表</span>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="goal-panel" id="goal-panel" hidden>
+                    <div class="goal-panel-head">
+                      <span class="eyebrow">GOAL-DIRECTED · AUTONOMOUS INTERVIEW</span>
+                      <p>把“想弄明白什么”写下来。诊断师每轮自己决定还缺哪一块、下一句问什么，并留下选择理由。</p>
+                    </div>
+                    <label class="field" for="goal-text">
+                      <span class="field-label">探索目标 <span class="goal-required">必填</span></span>
+                      <textarea id="goal-text" rows="3" maxlength="1000" placeholder="例如：在 8 轮内弄明白 TA 最怕被怎样评价、这种压力从哪里来，以及 TA 平时怎么应对。"></textarea>
+                    </label>
+                    <div class="goal-fields">
+                      <label class="field" for="goal-must-cover">
+                        <span class="field-label">必须覆盖 <span class="field-note">可选 · 每行一条</span></span>
+                        <textarea id="goal-must-cover" rows="3" maxlength="600" placeholder="最怕被怎样评价&#10;压力从哪里来&#10;平时怎么应对"></textarea>
+                      </label>
+                      <label class="field" for="goal-avoid">
+                        <span class="field-label">不主动触碰 <span class="field-note">可选 · 每行一条</span></span>
+                        <textarea id="goal-avoid" rows="3" maxlength="600" placeholder="童年细节&#10;不想聊的家人"></textarea>
+                      </label>
+                    </div>
+                    <div class="goal-bottom">
+                      <label class="field goal-turns" for="goal-max-turns">
+                        <span class="field-label">最多访谈轮数</span>
+                        <select id="goal-max-turns">
+                          <option value="4">4 轮</option>
+                          <option value="6">6 轮</option>
+                          <option value="8" selected>8 轮</option>
+                          <option value="10">10 轮</option>
+                          <option value="12">12 轮</option>
+                        </select>
+                      </label>
+                      <p class="goal-footnote">目标只改变开放访谈的组织方式。访谈结束后，GAD-7（及可选 PHQ-9）仍按固定条目逐题施测、确定性计分。自定义协议里的固定问题不用于自主访谈；来访者与报告提示词仍生效。</p>
+                    </div>
+                  </div>
                 </div>
 
                 <div id="examiner-human-panel" class="subject-panel expert-intro" hidden>
@@ -333,6 +375,7 @@
             <p class="eyebrow">ON THE COUCH</p>
             <h1 id="session-title"></h1>
             <p class="session-subtitle" id="session-subtitle"></p>
+            <div class="goal-brief" id="session-goal" hidden></div>
 
             <ol class="phase-list" id="session-steps" aria-label="访谈阶段">
               <li data-phase="interview"><span class="phase-index">01</span><span><strong>访谈</strong><small>六个开放问题</small></span></li>

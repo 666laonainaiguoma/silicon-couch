@@ -67,6 +67,31 @@ status=completed · report.author="human" · report.examinerModel=null
 
 在专家模式里，`awaiting=examiner` 且处于 `interview` 时，`/advance` 会返回 409 `AWAITING_EXAMINER`；`phase=report` 时返回 409 `AWAITING_EXAMINER_REPORT`。`awaitingHumanInput(session)` 封装了这三种“等人类动作”的情况：人类来访者回答、专家提问、专家写报告。AI 专家模式不调用任何诊断师模型；承接语/自动问题也不会生成。
 
+### 目标驱动自主访谈（`session.goal`）
+
+`POST /api/sessions` 可带 `goal: { text, mustCover?, avoid?, maxTurns? }`（仅 AI 诊断师；人类专家不能带 goal）。存在 `goal.text` 时 `isGoalDirected(session)` 为真，`advanceInterview()` 改走 `advanceGoalInterview()`，不再使用 `protocol.openQuestions`：
+
+```text
+createSession（goal，examiner.kind=ai）
+  phase=interview, awaiting=examiner, goalTurn=0
+       │ advance → 诊断师 API 返回 JSON：action / message / reason / progress
+       │   action="ask" → 追加 interview-question（meta.goal=true）
+       │                   meta 含 index、reason、progress；goalTurn++
+       ▼
+  awaiting=subject ──(AI: /advance；人类: /reply)──▶ interview-answer（meta.goal=true）
+       │   goalTurn < maxTurns → awaiting=examiner
+       │   goalTurn >= maxTurns → beginGoalScales(..., "limit")
+       │
+       │   action="end"（至少 1 段回答后）→ interview-closing；beginGoalScales(..., "examiner")
+       ▼
+  phase=scales（固定的 GAD-7 / PHQ-9 流程，完全不变）→ phase=report → completed
+```
+
+- `goalTurn` 是已问出的问题数；`goalEndReason` 为 `"examiner"`（诊断师判断目标已覆盖）或 `"limit"`（达到轮数上限）。第一轮必须 `action="ask"`；若模型没有回答就尝试 `end`，或 decision 不是合法 JSON，返回 502 `GOAL_DECISION_INVALID`；此时会话保持原状，可重试这一步。
+- 决策调用用 `goalDriverSystem`（默认提示词，可被自定义协议覆盖）作为 system；user 消息由程序附上目标、必须覆盖 / 不主动触碰、当前轮次、先前提问理由与完整逐字稿。`maxTurns` 归一化为 1–12（UI 提供 4/6/8/10/12，默认 8）；`mustCover` / `avoid` 各最多 6 条、每条最长 180 字，重复项去重；同一项若同时在两侧，`mustCover` 优先。
+- `action="ask"` 时 `message` 必须非空；`action="end"` 时 `reason` 与可选 `message` 一起记入 `interview-closing` 消息。诊断师自记的 `progress` 是“自记的收获”，不是程序验证过的目标覆盖率；覆盖率由报告里的 `## 目标覆盖检视` 逐条对证。
+- 报告阶段：`reportUserPrompt()` 追加 `【目标驱动访谈】` 目标／清单／实际轮数／结束方式，并明确要求 `## 目标覆盖检视`（在 `## 一句印象（非诊断）` 之前）；默认 `reportSystem` 也写入同一要求。Markdown 导出与报告页保留目标卡、必须覆盖／不主动触碰与轮次。
+
 ### 自动步骤（AI 来访者）
 
 每次 `POST /api/sessions/:id/advance` 只做一件事：
@@ -103,12 +128,15 @@ status=completed · report.author="human" · report.examinerModel=null
   "id": "sc_ab12cd34ef56",
   "createdAt": "2026-12-20T04:00:00.000Z",
   "protocolId": "psaich-lite",
-  "protocolConfig": { "name": "…", "openQuestions": [ "…" ], "prompts": { "subjectSystem": "…", "reflectionSystem": "…", "reportSystem": "…" } },
+  "protocolConfig": { "name": "…", "openQuestions": [ "…" ], "prompts": { "subjectSystem": "…", "reflectionSystem": "…", "reportSystem": "…", "goalDriverSystem": "…" } },
   "style": "warm",                 // warm | neutral
   "status": "active",              // active | completed | aborted
   "phase": "interview",            // interview | scales | report | done
   "awaiting": "examiner",          // examiner | subject | report | done
   "openIndex": 0,
+  "goal": null,                     // null | { text, mustCover: [], avoid: [], maxTurns: 8 }
+  "goalTurn": 0,
+  "goalEndReason": null,            // null | examiner | limit
   "scaleIndex": 0,
   "scaleItemIndex": 0,
   "title": "…的躺椅记录",
@@ -218,16 +246,17 @@ status=completed · report.author="human" · report.examinerModel=null
   "prompts": {
     "subjectSystem": "来访者 system；支持 {{subjectLabel}}",
     "reflectionSystem": "诊断师承接语 system；支持 {{topic}} {{styleInstruction}} {{styleLabel}} {{style}}",
-    "reportSystem": "报告 system；材料与量表分数由程序另附"
+    "reportSystem": "报告 system；材料与量表分数由程序另附",
+    "goalDriverSystem": "目标驱动访谈的决策 system；支持 {{goal}} {{mustCover}} {{avoid}} {{maxTurns}}"
   }
 }
 ```
 
-- 校验规则：`openQuestions` 1–12 个；`warm` / `neutral` 必填；`topic` 最长 80；单题措辞最长 5000 字；每题自动生成安全且唯一的 `id`。三个 prompt 缺失或留空时回退内置默认，最长 16000 字。`description` 最长 600 字。
+- 校验规则：`openQuestions` 1–12 个；`warm` / `neutral` 必填；`topic` 最长 80；单题措辞最长 5000 字；每题自动生成安全且唯一的 `id`。四个 prompt 缺失或留空时回退内置默认，最长 16000 字。`description` 最长 600 字。
 - 归一化后**完整快照保存在 `session.protocolConfig`**；创建之后修改本地协议不会影响已有会话。
 - 占位符采用简单的 `{{name}}` 替换；未知占位符原样保留，不执行模板代码。
 - 固定不变：GAD‑7 / PHQ‑9 的条目与 scoring、参考带、外层 `BOUNDARY`、人类知情同意、Host/Origin 校验。自定义 prompt 文本仍经过 HTML escape 后才进入前端渲染。
-- 人类专家模式下，`openQuestions` 只作为 composer 中的「参考问题」；三类 prompt 不参与专家模式。AI 诊断师模式则所有问题与 prompt 都从快照读取。
+- 人类专家模式下，`openQuestions` 只作为 composer 中的「参考问题」；四类 prompt 不参与专家模式。AI 诊断师脚本模式从快照读取 `openQuestions` 与 subject / reflection / report 提示词；目标驱动模式不读 `openQuestions`，改用 `goalDriverSystem`（以及 subject / report 提示词）并读取 `session.goal`。
 - 可用于提交的自定义协议 JSON 也支持从编辑器下载/导入；建议先在 UI 保存（会经过 normalize），再开始会话。
 
 ### 自己写客户端 / 嵌入
@@ -323,4 +352,4 @@ npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 
-测试覆盖（当前 51 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。
+测试覆盖（当前 57 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；目标驱动访谈的 goal 校验、多轮自主提问、轮数上限后转入固定量表、至少一轮后的提前收束、人类来访者、自定义决策提示词、报告提示词／导出与 HTTP 创建；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

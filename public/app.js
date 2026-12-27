@@ -132,6 +132,11 @@ function freshConfig() {
     humanName: '',
     style: 'warm',
     includePhq9: false,
+    goalMode: false,
+    goalText: '',
+    goalMustCover: '',
+    goalAvoid: '',
+    goalMaxTurns: 8,
     remember: false,
   };
 }
@@ -158,6 +163,11 @@ function hydrateConfig(raw) {
   out.humanName = typeof raw.humanName === 'string' ? raw.humanName : '';
   out.style = raw.style === 'neutral' ? 'neutral' : 'warm';
   out.includePhq9 = Boolean(raw.includePhq9);
+  out.goalMode = Boolean(raw.goalMode);
+  out.goalText = typeof raw.goalText === 'string' ? raw.goalText : '';
+  out.goalMustCover = typeof raw.goalMustCover === 'string' ? raw.goalMustCover : '';
+  out.goalAvoid = typeof raw.goalAvoid === 'string' ? raw.goalAvoid : '';
+  out.goalMaxTurns = [4, 6, 8, 10, 12].includes(Number(raw.goalMaxTurns)) ? Number(raw.goalMaxTurns) : 8;
   out.remember = Boolean(raw.remember);
   return out;
 }
@@ -286,6 +296,21 @@ function updateExaminerPanels() {
   if (human) human.hidden = type !== 'human';
   const help = $('#examiner-step-help');
   if (help) help.textContent = type === 'human' ? '你提问，你收尾，你执笔' : '负责回应，并写下观察';
+  updateGoalPanel();
+}
+
+function updateGoalPanel() {
+  const toggle = $('#goal-mode-toggle');
+  const panel = $('#goal-panel');
+  const help = $('#examiner-step-help');
+  if (!toggle || !panel) return;
+  const aiSelected = state.config?.examinerType !== 'human';
+  const on = aiSelected && Boolean(toggle.checked);
+  panel.hidden = !on;
+  document.body.classList.toggle('goal-mode-on', on);
+  if (help && aiSelected) {
+    help.textContent = on ? '给目标，然后让 TA 自己问' : '负责回应，并写下观察';
+  }
 }
 
 function providerField(role, field) {
@@ -390,6 +415,16 @@ function populateFormFromConfig() {
   if (styleInput) styleInput.checked = true;
   const phq = $('#include-phq9');
   if (phq) phq.checked = Boolean(state.config.includePhq9);
+  const goalMode = $('#goal-mode-toggle');
+  if (goalMode) goalMode.checked = Boolean(state.config.goalMode);
+  const goalText = $('#goal-text');
+  if (goalText) goalText.value = state.config.goalText ?? '';
+  const goalMustCover = $('#goal-must-cover');
+  if (goalMustCover) goalMustCover.value = state.config.goalMustCover ?? '';
+  const goalAvoid = $('#goal-avoid');
+  if (goalAvoid) goalAvoid.value = state.config.goalAvoid ?? '';
+  const goalMaxTurns = $('#goal-max-turns');
+  if (goalMaxTurns) goalMaxTurns.value = String(state.config.goalMaxTurns ?? 8);
   const remember = $('#remember-config');
   if (remember) remember.checked = Boolean(state.config.remember);
   const humanName = $('#human-name');
@@ -416,9 +451,17 @@ function syncFormToConfig() {
   }
   state.config.style = $('input[name="style"]:checked')?.value === 'neutral' ? 'neutral' : 'warm';
   state.config.includePhq9 = Boolean($('#include-phq9')?.checked);
+  state.config.goalMode = Boolean($('#goal-mode-toggle')?.checked);
+  state.config.goalText = ($('#goal-text')?.value ?? '').trim();
+  state.config.goalMustCover = ($('#goal-must-cover')?.value ?? '').trim();
+  state.config.goalAvoid = ($('#goal-avoid')?.value ?? '').trim();
+  state.config.goalMaxTurns = [4, 6, 8, 10, 12].includes(Number($('#goal-max-turns')?.value))
+    ? Number($('#goal-max-turns')?.value)
+    : 8;
   state.config.remember = Boolean($('#remember-config')?.checked);
   state.config.humanName = ($('#human-name')?.value ?? '').trim();
   state.config.examinerHumanName = ($('#examiner-name')?.value ?? '').trim();
+  updateGoalPanel();
 }
 
 function applyPreset(role, presetId) {
@@ -483,7 +526,8 @@ function renderHistory() {
       const when = formatDateParts(session.createdAt);
       const styleLabel = styles.find((style) => style.id === session.style)?.label ?? session.style;
       const kindLabel = session.subjectKind === 'human' ? '碳基人类' : '硅基 AI';
-      const hostLabel = session.examinerKind === 'human' ? ' · 专家主持' : '';
+      const hostLabel =
+        session.examinerKind === 'human' ? ' · 专家主持' : session.goalMode ? ' · 目标驱动' : '';
       const protocolTag =
         session.protocolName && session.protocolName !== state.meta.protocol.name
           ? ` · ${esc(session.protocolName)}`
@@ -602,6 +646,28 @@ async function handleStart(event) {
   }
   if (!$('input[name="style"]:checked')) return setFormError('请选择一种访谈风格。');
 
+  let goal;
+  if (state.config.examinerType !== 'human' && state.config.goalMode) {
+    const goalText = (state.config.goalText || '').trim();
+    if (goalText.length < 4) {
+      setFormError('请写下至少 4 个字的探索目标，或关掉「让 TA 自主提问」。');
+      $('#goal-text')?.focus();
+      return;
+    }
+    const lines = (value) =>
+      String(value || '')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+    goal = {
+      text: goalText,
+      mustCover: lines(state.config.goalMustCover),
+      avoid: lines(state.config.goalAvoid),
+      maxTurns: state.config.goalMaxTurns,
+    };
+  }
+
   const button = $('#start-button');
   const label = $('.primary-button-label', button);
   const originalLabel = label?.textContent ?? '让 TA 躺下来';
@@ -615,6 +681,7 @@ async function handleStart(event) {
       scales: state.config.includePhq9 ? ['gad7', 'phq9'] : ['gad7'],
       examiner,
       subject,
+      ...(goal ? { goal } : {}),
       ...(state.customProtocol ? { protocolConfig: state.customProtocol } : {}),
     };
     const data = await api('/api/sessions', { method: 'POST', body: payload });
@@ -737,6 +804,10 @@ function isHumanExaminer(session) {
   return session?.examiner?.kind === 'human';
 }
 
+function isGoalDirected(session) {
+  return Boolean(session?.goal?.text);
+}
+
 function needsHumanInput(session) {
   if (!session || session.status !== 'active') return false;
   if (session.awaiting === 'subject' && session.subject.kind === 'human') return true;
@@ -755,6 +826,9 @@ function typingMessage(session) {
     if (session.phase === 'interview' && session.awaiting === 'subject') {
       return `来访者 ${session.subject.label} 正在组织语言…`;
     }
+  }
+  if (isGoalDirected(session) && session.phase === 'interview' && session.awaiting === 'examiner') {
+    return '自主诊断师正在对照探索目标，决定下一问…';
   }
   if (session.phase === 'report' || session.awaiting === 'report') return '诊断师正在把碎片写成一页观察…';
   if (session.awaiting === 'examiner') {
@@ -786,6 +860,12 @@ function metaTagFor(session, message) {
   if (message.kind === 'interview-question' && meta.expert) {
     return `专家提问 · ${pad2((meta.index ?? 0) + 1)}`;
   }
+  if (message.kind === 'interview-closing' && meta.goal) {
+    return '目标访谈 · 收束';
+  }
+  if (message.kind === 'interview-question' && meta.goal) {
+    return `目标访谈 · ${pad2((meta.index ?? 0) + 1)} / ${pad2(session.goal?.maxTurns ?? 0)}`;
+  }
   if (message.kind === 'interview-question' && Number.isInteger(meta.index)) {
     return `访谈 · ${pad2(meta.index + 1)} / ${pad2(protocolQuestionList(session).length)}`;
   }
@@ -815,12 +895,30 @@ function renderMessage(session, message) {
   } else {
     bubble = `<div class="msg-bubble">${esc(message.content)}</div>`;
   }
+  const hasRationale =
+    isExaminer &&
+    message.meta?.goal &&
+    (message.meta.reason || (Array.isArray(message.meta.progress) && message.meta.progress.length));
+  let rationale = '';
+  if (hasRationale) {
+    const reasonHtml = message.meta.reason ? `<p>${esc(message.meta.reason)}</p>` : '';
+    const progressHtml =
+      Array.isArray(message.meta.progress) && message.meta.progress.length
+        ? `<div class="rationale-progress"><span>诊断师自记的收获</span><ul>${message.meta.progress
+            .map((item) => `<li>${esc(item)}</li>`)
+            .join('')}</ul></div>`
+        : '';
+    rationale = `<details class="msg-rationale"><summary>${
+      message.meta.goalEnd ? '诊断师为什么在这里收束' : '诊断师为什么这么问'
+    }</summary>${reasonHtml}${progressHtml}</details>`;
+  }
   return `
     <article class="msg ${isExaminer ? 'from-examiner' : 'from-subject'} kind-${esc(message.kind || 'message')}">
       <div class="msg-avatar" aria-hidden="true">${isExaminer ? '诊' : '访'}</div>
       <div class="msg-body">
         <div class="msg-meta">${metaHtml}</div>
         ${bubble}
+        ${rationale}
       </div>
     </article>`;
 }
@@ -868,8 +966,63 @@ function renderExpertProgress(session) {
   };
 }
 
+function goalEndLabel(session) {
+  return session.goalEndReason === 'limit' ? '达到轮数上限' : '诊断师判断目标已覆盖';
+}
+
+function renderGoalProgress(session) {
+  const maxTurns = session.goal?.maxTurns ?? 8;
+  const scaleDefs = state.meta.protocol.scales;
+  const totalScaleItems = session.scales.reduce(
+    (sum, entry) => sum + (scaleDefs.find((def) => def.id === entry.id)?.itemCount ?? 0),
+    0,
+  );
+  const askedOpen = session.messages.filter(
+    (message) => message.kind === 'interview-question' && message.meta?.goal,
+  ).length;
+  const answeredOpen = session.messages.filter(
+    (message) => message.kind === 'interview-answer' && message.meta?.goal,
+  ).length;
+  const answeredScales = session.messages.filter((message) => message.kind === 'scale-answer').length;
+  const overall = Math.round(
+    ((Math.min(answeredOpen, maxTurns) + answeredScales) / Math.max(1, maxTurns + totalScaleItems)) * 100,
+  );
+  if (session.status === 'aborted') {
+    return { phaseText: '访谈已提前结束', detail: '记录已保存，但没有观察报告。', percent: overall };
+  }
+  if (session.status === 'completed') {
+    return { phaseText: '访谈完成', detail: '观察报告已经生成。', percent: 100 };
+  }
+  if (session.phase === 'interview') {
+    return {
+      phaseText: `目标访谈 · 已问 ${askedOpen} / ${maxTurns} 轮`,
+      detail:
+        session.awaiting === 'subject'
+          ? '轮到来访者回答；诊断师下一轮再决定追问还是收束。'
+          : '诊断师正在对照目标，决定下一问。',
+      percent: Math.max(2, Math.min(55, Math.round((answeredOpen / Math.max(1, maxTurns)) * 50) + 4)),
+    };
+  }
+  if (session.phase === 'scales') {
+    const entry = session.scales[session.scaleIndex];
+    const def = scaleDefs.find((candidate) => candidate.id === entry?.id);
+    const n = Math.min(session.scaleItemIndex + 1, def?.itemCount ?? 0);
+    return {
+      phaseText: `${def?.name ?? '量表'} · 第 ${n} / ${def?.itemCount ?? '?'} 题`,
+      detail: `目标访谈已收束（${goalEndLabel(session)}）。量表仍按固定条目施测。`,
+      percent: Math.max(56, Math.min(88, 55 + Math.round((answeredScales / Math.max(1, totalScaleItems)) * 30))),
+    };
+  }
+  return {
+    phaseText: '观察报告生成中',
+    detail: '诊断师正在把目标、逐字稿与量表读成一份观察。',
+    percent: Math.max(90, overall),
+  };
+}
+
 function renderProgress(session) {
   if (isHumanExaminer(session)) return renderExpertProgress(session);
+  if (isGoalDirected(session)) return renderGoalProgress(session);
   const openCount = protocolQuestionList(session).length;
   const scaleDefs = state.meta.protocol.scales;
   const totalScaleItems = session.scales.reduce(
@@ -1024,9 +1177,12 @@ function renderComposer(session) {
   if (session.awaiting === 'subject' && session.subject.kind === 'human') {
     if (session.phase === 'interview') {
       const index = Math.min(session.openIndex + 1, protocolQuestionList(session).length);
+      const goalRound = Math.min(session.goalTurn ?? 1, session.goal?.maxTurns ?? 1);
       const questionHint = isHumanExaminer(session)
         ? '回答诊断师刚才的问题。不用组织得很漂亮，想到什么就说什么。'
-        : `第 ${index} 问 · 不用组织得很漂亮，想到什么就说什么。`;
+        : isGoalDirected(session)
+          ? `目标访谈 · 第 ${goalRound} 轮 · 不用组织得很漂亮，想到什么就说什么。`
+          : `第 ${index} 问 · 不用组织得很漂亮，想到什么就说什么。`;
       composer.innerHTML = `
         <form id="composer-interview" class="composer-form" novalidate>
           <h2 class="composer-title">轮到你了</h2>
@@ -1085,6 +1241,7 @@ function renderSession() {
   const meta = state.meta.protocol;
   const styleLabel = meta.styles.find((style) => style.id === session.style)?.label ?? session.style;
   const humanExaminer = isHumanExaminer(session);
+  const goalMode = isGoalDirected(session);
   const openCount = protocolQuestionList(session).length;
   const protocolChipLabel =
     session.protocolConfig?.name && session.protocolConfig.name !== state.meta.protocol.name
@@ -1096,12 +1253,27 @@ function renderSession() {
     `<span class="chip">${esc(styleLabel)}</span>`,
     `<span class="chip">${session.subject.kind === 'human' ? '碳基 · 人类' : '硅基 · AI API'}</span>`,
   ];
+  if (goalMode) chips.push('<span class="chip chip-goal">目标驱动 · 自主诊断师</span>');
   if (humanExaminer) chips.push('<span class="chip chip-expert">专家主持 · 人类诊断师</span>');
   if (session.demo) chips.push('<span class="chip chip-demo">离线回放样例</span>');
   $('#session-chip-row').innerHTML = chips.join('');
 
   $('#session-title').textContent = session.title;
   $('#session-subtitle').textContent = `${session.examiner.label} × ${session.subject.label}`;
+  const goalEl = $('#session-goal');
+  if (goalEl) {
+    if (goalMode) {
+      goalEl.innerHTML = `
+        <span class="goal-brief-label">探索目标</span>
+        <p>${esc(session.goal.text)}</p>
+        ${session.goal.mustCover?.length ? `<small>必须覆盖：${esc(session.goal.mustCover.join(' · '))}</small>` : ''}
+        ${session.goal.avoid?.length ? `<small>不主动触碰：${esc(session.goal.avoid.join(' · '))}</small>` : ''}`;
+      goalEl.hidden = false;
+    } else {
+      goalEl.hidden = true;
+      goalEl.innerHTML = '';
+    }
+  }
 
   const order = ['interview', 'scales', 'report'];
   const currentIndex = session.status === 'completed' ? order.length : Math.max(0, order.indexOf(session.phase));
@@ -1112,7 +1284,11 @@ function renderSession() {
   }
   const firstStepSmall = $('#session-steps [data-phase="interview"] small');
   if (firstStepSmall) {
-    firstStepSmall.textContent = humanExaminer ? '由你主持提问' : `${openCount} 个开放问题`;
+    firstStepSmall.textContent = humanExaminer
+      ? '由你主持提问'
+      : goalMode
+        ? `自主提问 · 最多 ${session.goal.maxTurns} 轮`
+        : `${openCount} 个开放问题`;
   }
   const lastStepSmall = $('#session-steps [data-phase="report"] small');
   if (lastStepSmall) lastStepSmall.textContent = humanExaminer ? '由你执笔' : '由诊断师整合';
@@ -1133,6 +1309,7 @@ function renderSession() {
     <dt>诊断师</dt><dd>${esc(session.examiner.label)}${hostDetail}</dd>
     <dt>来访者</dt><dd>${esc(session.subject.label)}</dd>
     <dt>框架</dt><dd>${esc(styleLabel)}</dd>
+    ${goalMode ? '<dt>方式</dt><dd>目标驱动 · 自主诊断师</dd>' : ''}
     ${protocolDetail}
     <dt>开始</dt><dd>${esc(when.dateTime)}</dd>
     <dt>编号</dt><dd><code>${esc(session.id)}</code></dd>`;
@@ -1164,7 +1341,7 @@ function renderSession() {
   if (session.status === 'completed') headLabel = '访谈已完成';
   else if (session.status === 'aborted') headLabel = '访谈已提前结束';
   else if (state.lastError) headLabel = '已暂停 · 等待重试';
-  else if (state.autoRunning) headLabel = '自动访谈中';
+  else if (state.autoRunning) headLabel = goalMode ? '自主访谈中' : '自动访谈中';
   else if (needsHumanInput(session)) {
     if (session.awaiting === 'subject') headLabel = '等你回答';
     else if (humanExaminer && session.phase === 'interview') headLabel = '等你提问';
@@ -1643,6 +1820,18 @@ function renderReport() {
   const demoHtml = session.demo
     ? `<div class="demo-banner">这是<b>离线回放样例</b>：内容来自 2026-12-20 一场 DeepSeek-V4.1-Flash 的温暖联盟访谈，用于在不用 API Key 的情况下体验完整流程。它不是实时测量。</div>`
     : '';
+  const goal = session.goal;
+  const goalHtml = goal
+    ? `<section class="report-goal">
+        <div class="report-goal-top">
+          <span class="eyebrow">GOAL-DIRECTED INTERVIEW</span>
+          <span class="report-goal-meta">自主诊断师 · 已问 ${session.goalTurn ?? 0} / ${goal.maxTurns} 轮 · ${esc(goalEndLabel(session))}</span>
+        </div>
+        <p class="report-goal-text">${esc(goal.text)}</p>
+        ${goal.mustCover?.length ? `<div class="report-goal-list"><span>必须覆盖</span>${goal.mustCover.map((item) => `<i>${esc(item)}</i>`).join('')}</div>` : ''}
+        ${goal.avoid?.length ? `<div class="report-goal-list is-avoid"><span>不主动触碰</span>${goal.avoid.map((item) => `<i>${esc(item)}</i>`).join('')}</div>` : ''}
+      </section>`
+    : '';
   const narrativeHtml = renderMarkdown(session.report.markdown);
   const transcriptHtml = session.messages.map((message) => renderTranscriptLine(session, message)).join('');
   const humanReport = session.report.author === 'human';
@@ -1669,7 +1858,7 @@ function renderReport() {
         <div>
           <p class="eyebrow">SESSION REPORT · 非临床观察 · ${esc(protocol.shortName)}</p>
           <h1 id="report-title">${esc(session.title)}</h1>
-          <p class="report-summary">${esc(scaleNames)} · 关系框架：${esc(styleLabel)}${customProtocolNote} · 会话 <code>${esc(session.id)}</code></p>
+          <p class="report-summary">${esc(scaleNames)} · 关系框架：${esc(styleLabel)}${goal ? ' · 目标驱动 · 自主诊断师' : ''}${customProtocolNote} · 会话 <code>${esc(session.id)}</code></p>
         </div>
         <div class="report-stamp" aria-hidden="true">NON<br />CLINICAL</div>
       </header>
@@ -1680,6 +1869,7 @@ function renderReport() {
         <div class="report-meta-cell"><span>开始 / 生成</span><strong>${esc(when.dateTime)}<br />${esc(completed.time || when.time)}</strong></div>
       </div>
       ${demoHtml}
+      ${goalHtml}
       ${resultsHtml}
       ${supportHtml}
       <div class="report-narrative">${narrativeHtml}</div>
@@ -1896,6 +2086,12 @@ function renderCustomize() {
       help: '诊断师读逐字稿与量表结果后写观察报告的 system 消息。材料由程序另附，无需自己拼数据。',
       rows: 15,
     },
+    {
+      key: 'goalDriverSystem',
+      title: '目标驱动访谈 · 决策提示词',
+      help: '自主诊断师每一轮决定“下一句说什么、为什么”时的 system 消息。可用：<code>{{goal}}</code>、<code>{{mustCover}}</code>、<code>{{avoid}}</code>、<code>{{maxTurns}}</code>。必须要求模型输出 action / message / reason / progress 的 JSON，程序只解释这个 JSON。',
+      rows: 16,
+    },
   ];
   const questionHtml = draft.openQuestions.map((q, index) => questionEditorHtml(q, index)).join('');
   const activeName = state.customProtocol?.name ?? '内置协议';
@@ -1912,14 +2108,14 @@ function renderCustomize() {
       <p class="eyebrow">WRITE YOUR OWN COUCH</p>
       <h1>把访谈写成<br /><em>你的样子。</em></h1>
       <p class="lab-lede">
-        改开放问题、两种关系框架的措辞，以及三类系统提示词。保存后，首页下一场访谈就会带上你的方案；方案会随会话存档，旧记录不受影响。量表条目、确定性计分与外层非临床边界不在可改范围内——那是这张躺椅的骨架。
+        改开放问题、两种关系框架的措辞，以及四类系统提示词（含目标驱动访谈的决策提示词）。保存后，首页下一场访谈就会带上你的方案；方案会随会话存档，旧记录不受影响。量表条目、确定性计分与外层非临床边界不在可改范围内——那是这张躺椅的骨架。
       </p>
     </header>
     <div class="lab-layout">
       <aside class="lab-aside">
         <div class="lab-note">
           <h2>可改与不可改</h2>
-          <p>可改：最多 12 个开放问题、每题的两种风格与两种来访者措辞、三类系统提示词。</p>
+          <p>可改：最多 12 个开放问题、每题的两种风格与两种来访者措辞、四类系统提示词。</p>
           <p><span class="fixed-mark">固定：</span>GAD-7 / PHQ-9 的条目与计分、报告外层的边界说明、知情同意与 Host / Origin 校验。</p>
           <p>自定义提示词只代表你的设计，不代表本项目立场，也不能把这场非临床演示变成医疗诊断。请对自己写的提示词负责。</p>
         </div>
@@ -1928,6 +2124,7 @@ function renderCustomize() {
           <p class="lab-var-line"><strong>来访者提示词</strong><code>{{subjectLabel}}</code></p>
           <p class="lab-var-line"><strong>承接语提示词</strong><code>{{topic}}</code> · <code>{{styleInstruction}}</code> · <code>{{styleLabel}}</code> · <code>{{style}}</code></p>
           <p class="lab-var-line"><strong>报告提示词</strong>无需占位符；材料与分数由程序附上。</p>
+          <p class="lab-var-line"><strong>目标决策提示词</strong><code>{{goal}}</code> · <code>{{mustCover}}</code> · <code>{{avoid}}</code> · <code>{{maxTurns}}</code></p>
           <p class="lab-var-line">拼错的占位符会原样保留，方便你一眼看到。</p>
         </div>
         <div class="lab-note">

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — 2026-12-27
+
+### Added
+
+- **Goal-directed autonomous interview.** Under “01 诊断师” → AI 模型, tick “给诊断师一个探索目标，让 TA 自主提问”, write an exploration goal (4–1000 characters), optional must-cover / do-not-raise lists, and choose a 4–12 turn limit. The AI examiner now decides each next question from the transcript and goal instead of following the fixed six-question script. It can end early after at least one answer; otherwise the turn limit closes the interview automatically.
+- The examiner returns a strict JSON decision (`action` / `message` / `reason` / `progress`). Every question shows an expandable “诊断师为什么这么问” and “诊断师自记的收获”; the session sidebar shows the goal card, turn count and whether the interview ended by judgement or turn limit.
+- After the autonomous interview, GAD‑7 / PHQ‑9 still run on fixed items with deterministic scoring. Reports include `## 目标覆盖检视` (已覆盖 / 部分覆盖 / 未覆盖 + transcript evidence + 诊断师的方法说明), and the report page plus Markdown export show the goal card and turn counts.
+- New optional `goal: { text, mustCover?, avoid?, maxTurns? }` input on `POST /api/sessions`; persisted as `session.goal`, `goalTurn`, `goalEndReason`. Session summaries expose `goalMode / goalText / goalMaxTurns`.
+- Fourth editable prompt in Protocol Lab: `goalDriverSystem`, with `{{goal}}`, `{{mustCover}}`, `{{avoid}}`, `{{maxTurns}}`. Scripted open questions are ignored in goal mode; subject/report prompts still come from the session snapshot.
+
+### Changed
+
+- 57 automated tests (6 new: goal validation/defaults, autonomous multi-turn flow with max-turn handoff, early end + report prompt, goal mode with a human subject + invalid decisions, custom decision prompt placeholders, HTTP goal creation).
+- Goal mode is AI-examiner only; human expert mode and scripted AI interviews are unchanged.
+
 ## 0.3.1 — 2026-12-27
 
 ### Fixed

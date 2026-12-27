@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  DEFAULT_PROMPTS,
   OPEN_QUESTIONS,
   PROTOCOL_ID,
   SCALES,
@@ -88,6 +89,47 @@ function assertKnownScaledSelection(scales) {
   return normalizeScaleChoice(scales);
 }
 
+function cleanGoalList(value) {
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(/\r?\n/)
+      : [];
+  const seen = new Set();
+  const items = [];
+  for (const entry of raw) {
+    const text = cleanText(String(entry ?? ''), 180).replace(/^\s*[-*•·]\s*/, '').trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    items.push(text);
+    if (items.length >= 6) break;
+  }
+  return items;
+}
+
+/**
+ * A goal turns the open interview into a goal-directed autonomous interview.
+ * The goal text is user-authored prompt material; the scale scaffold stays
+ * fixed afterwards.
+ */
+export function normalizeGoalConfig(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new AppError('VALIDATION_ERROR', '探索目标格式不正确。');
+  }
+  const text = cleanText(input.text ?? input.goal ?? '', 1000);
+  if (text.length < 4) {
+    throw new AppError('VALIDATION_ERROR', '请写下至少 4 个字的探索目标。');
+  }
+  const mustCover = cleanGoalList(input.mustCover);
+  const avoid = cleanGoalList(input.avoid).filter((item) => !mustCover.includes(item));
+  let maxTurns = 8;
+  if (input.maxTurns !== undefined && input.maxTurns !== null && input.maxTurns !== '') {
+    const parsed = Number(input.maxTurns);
+    if (Number.isFinite(parsed)) maxTurns = Math.min(12, Math.max(1, Math.round(parsed)));
+  }
+  return { text, mustCover, avoid, maxTurns };
+}
+
 /**
  * Create an idle session in the interview phase. No network calls are made.
  */
@@ -131,6 +173,13 @@ export function createSession(input = {}) {
       },
     };
   }
+  let goal = null;
+  if (input.goal !== undefined && input.goal !== null) {
+    if (humanExaminer) {
+      throw new AppError('VALIDATION_ERROR', '探索目标只适用于 AI 诊断师的自主访谈。');
+    }
+    goal = normalizeGoalConfig(input.goal);
+  }
   let subject;
   if (input.subject.kind === 'human') {
     if (input.subject.consent !== true) {
@@ -171,6 +220,9 @@ export function createSession(input = {}) {
     phase: 'interview',
     awaiting: 'examiner',
     openIndex: 0,
+    goal,
+    goalTurn: 0,
+    goalEndReason: null,
     scaleIndex: 0,
     scaleItemIndex: 0,
     scaleRetry: 0,
@@ -283,11 +335,24 @@ function reportUserPrompt(session, scored) {
   const supportNote = scored.supportFlag
     ? '\n注意：本次得分触发支持提示。请在“量表读法”中温和地提醒（只对真实人类有意义）：这不是诊断；若这些结果让来访者困扰，可考虑联系可信任的人或当地专业支持。不要下诊断。'
     : '';
+  const goal = session.goal;
+  const goalBlock = goal
+    ? `
+【目标驱动访谈】
+探索目标：${goal.text}
+必须覆盖：${goal.mustCover.length ? goal.mustCover.join('；') : '（未指定）'}
+不主动触碰：${goal.avoid.length ? goal.avoid.join('；') : '（未指定）'}
+实际提问：${session.goalTurn ?? 0} / ${goal.maxTurns} 轮
+结束方式：${session.goalEndReason === 'limit' ? '达到轮数上限' : '诊断师判断目标已覆盖'}
+
+请在报告正文额外写一节「## 目标覆盖检视」，放在「## 一句印象（非诊断）」之前：逐条对照探索目标与必须覆盖项，标注“已覆盖 / 部分覆盖 / 未覆盖”，每条附一句逐字稿依据；再用 1–2 句“诊断师的方法说明”解释为何这样问、还有什么没问到。不要为了显得完整而把没问到的东西写成已覆盖。
+`
+    : '';
   return `【会话信息】
 来访者：${session.subject.label}（${kindLabel}）
 诊断师：${session.examiner.label}（模型：${session.examiner.provider.model}）
 关系框架：${styleLabel}
-
+${goalBlock}
 【量表结果】
 ${formatScoreSummary(scored.results)}${supportNote}
 
@@ -295,6 +360,130 @@ ${formatScoreSummary(scored.results)}${supportNote}
 ${transcriptText(session)}
 
 请写出观察报告。再次强调：这不是医疗诊断；不要给来访者贴临床标签。`;
+}
+
+function goalListText(items, empty = '（未指定）') {
+  return items.length ? items.map((item, index) => `${index + 1}. ${item}`).join('\n') : empty;
+}
+
+function goalDriverSystemPrompt(session) {
+  const protocol = protocolForSession(session);
+  const template = protocol.prompts.goalDriverSystem || DEFAULT_PROMPTS.goalDriverSystem;
+  const goal = session.goal;
+  return renderProtocolTemplate(
+    template,
+    promptVariables(session, {
+      goal: goal.text,
+      mustCover: goalListText(goal.mustCover),
+      avoid: goalListText(goal.avoid),
+      maxTurns: goal.maxTurns,
+    }),
+  );
+}
+
+function goalStatePrompt(session) {
+  const goal = session.goal;
+  const asked = session.messages.filter(
+    (message) => message.role === 'examiner' && message.kind === 'interview-question' && message.meta?.goal,
+  );
+  const answered = session.messages.filter(
+    (message) => message.role === 'subject' && message.kind === 'interview-answer' && message.meta?.goal,
+  );
+  const askedCount = Math.max(asked.length, Number.isInteger(session.goalTurn) ? session.goalTurn : 0);
+  const remaining = Math.max(0, goal.maxTurns - askedCount);
+  const priorReasons = asked.length
+    ? asked
+        .map(
+          (message, index) =>
+            `${index + 1}. ${message.meta?.reason ? message.meta.reason : '（没有写明理由）'}`,
+        )
+        .join('\n')
+    : '（无）';
+  const lastProgress = [...session.messages]
+    .reverse()
+    .find((message) => Array.isArray(message.meta?.progress) && message.meta.progress.length)?.meta
+    ?.progress;
+  const stageHint =
+    asked.length === 0
+      ? '这是第一轮：必须 action="ask"，用一个开放问题开始。'
+      : remaining <= 0
+        ? '轮数已满，程序将转入固定量表。'
+        : '根据已有回答决定下一步：优先补目标缺口；若目标已被充分触及，可以 action="end"。';
+  return `【探索目标】
+${goal.text}
+
+【必须覆盖】
+${goalListText(goal.mustCover)}
+
+【不主动触碰】
+${goalListText(goal.avoid)}
+
+【当前访谈进度】
+已问 ${askedCount} / 最多 ${goal.maxTurns} 轮；已收到 ${answered.length} 段回答；还可问 ${remaining} 轮。
+${stageHint}
+
+【你先前的提问理由（保持连贯，避免重复）】
+${priorReasons}
+
+【诊断师上一次自记的收获（你自己的笔记，不是正式证据）】
+${lastProgress?.length ? lastProgress.map((item) => `- ${item}`).join('\n') : '（暂无）'}
+
+【逐字稿】
+${transcriptText(session) || '（还没有对话）'}
+
+请输出下一步的 JSON 决策。`;
+}
+
+function parseGoalDecision(text) {
+  let raw = String(text ?? '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+  let data = null;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        data = JSON.parse(raw.slice(start, end + 1));
+      } catch {
+        data = null;
+      }
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new AppError('GOAL_DECISION_INVALID', '自主诊断师返回的决策不是合法 JSON；请重试。', 502, {
+      role: 'examiner',
+    });
+  }
+  let action = String(data.action ?? '').trim().toLowerCase();
+  if (action === 'stop' || action === 'finish') action = 'end';
+  if (action === 'question') action = 'ask';
+  if (action !== 'ask' && action !== 'end') {
+    throw new AppError('GOAL_DECISION_INVALID', '自主诊断师返回了未知的 action；请重试。', 502, {
+      role: 'examiner',
+    });
+  }
+  const message = cleanText(data.message, 1200).replace(/^(?:访谈者|诊断师)\s*[:：]\s*/u, '').trim();
+  if (action === 'ask' && !message) {
+    throw new AppError('GOAL_DECISION_INVALID', '自主诊断师想提问，却没有给出要说的内容；请重试。', 502, {
+      role: 'examiner',
+    });
+  }
+  const reason = cleanText(data.reason, 500);
+  const rawProgress = Array.isArray(data.progress)
+    ? data.progress
+    : typeof data.progress === 'string'
+      ? [data.progress]
+      : [];
+  const progress = rawProgress
+    .map((item) => cleanText(String(item ?? ''), 220))
+    .filter(Boolean)
+    .slice(0, 6);
+  return { action, message, reason, progress };
 }
 
 function cleanReflection(text) {
@@ -470,7 +659,108 @@ function recordScaleResponse(session, score, raw, extra = {}, { skipMessage = fa
   }
 }
 
+function beginGoalScales(session, reason) {
+  session.phase = 'scales';
+  session.scaleIndex = 0;
+  session.scaleItemIndex = 0;
+  session.scaleRetry = 0;
+  session.awaiting = 'examiner';
+  session.goalEndReason = reason;
+}
+
+async function advanceGoalInterview(session, credentials, deps) {
+  const goal = session.goal;
+  if (!goal) throw new Error('Goal-directed interview is missing its goal');
+
+  if (session.awaiting === 'subject') {
+    if (session.subject.kind !== 'ai') {
+      throw new AppError('AWAITING_HUMAN', '现在轮到人类来访者回答。', 409);
+    }
+    const text = await getSubjectReply(session, credentials, deps);
+    const lastQuestion = [...session.messages]
+      .reverse()
+      .find((message) => message.kind === 'interview-question' && message.meta?.goal);
+    pushMessage(session, {
+      role: 'subject',
+      kind: 'interview-answer',
+      content: text,
+      meta: { index: lastQuestion?.meta?.index ?? 0, goal: true },
+    });
+    if ((session.goalTurn ?? 0) >= goal.maxTurns) {
+      beginGoalScales(session, 'limit');
+    } else {
+      session.awaiting = 'examiner';
+    }
+    return;
+  }
+
+  if (session.awaiting !== 'examiner') {
+    throw new Error(`Unexpected awaiting state in goal interview: ${session.awaiting}`);
+  }
+  if ((session.goalTurn ?? 0) >= goal.maxTurns) {
+    beginGoalScales(session, 'limit');
+    return;
+  }
+  if (isMock(session.examiner)) {
+    throw new AppError('DEMO_UNAVAILABLE', '离线演示不支持目标驱动自主访谈。', 400);
+  }
+
+  const result = await callRole(
+    session,
+    'examiner',
+    credentials,
+    {
+      system: goalDriverSystemPrompt(session),
+      messages: [{ role: 'user', content: goalStatePrompt(session) }],
+      maxTokens: 1536,
+    },
+    deps,
+  );
+  const decision = parseGoalDecision(result.text);
+
+  if (decision.action === 'end') {
+    const hasAnswer = session.messages.some((message) => message.kind === 'interview-answer');
+    if (!hasAnswer) {
+      throw new AppError(
+        'GOAL_DECISION_INVALID',
+        '自主诊断师想在没有得到任何回答时结束；请重试，让它先问第一问。',
+        502,
+        { role: 'examiner' },
+      );
+    }
+    pushMessage(session, {
+      role: 'examiner',
+      kind: 'interview-closing',
+      content: decision.message || '谢谢，今天的开放访谈先到这里。',
+      meta: {
+        goal: true,
+        index: session.goalTurn ?? 0,
+        reason: decision.reason,
+        progress: decision.progress,
+        goalEnd: true,
+      },
+    });
+    beginGoalScales(session, 'examiner');
+    return;
+  }
+
+  pushMessage(session, {
+    role: 'examiner',
+    kind: 'interview-question',
+    content: decision.message,
+    meta: {
+      goal: true,
+      index: session.goalTurn ?? 0,
+      reason: decision.reason,
+      progress: decision.progress,
+    },
+  });
+  session.goalTurn = (session.goalTurn ?? 0) + 1;
+  session.awaiting = 'subject';
+}
+
 async function advanceInterview(session, credentials, deps) {
+  if (isGoalDirected(session)) return advanceGoalInterview(session, credentials, deps);
   const protocol = protocolForSession(session);
   if (session.awaiting === 'examiner') {
     if (isHumanExaminer(session)) {
@@ -669,6 +959,10 @@ export function isHumanExaminer(session) {
   return session?.examiner?.kind === 'human';
 }
 
+export function isGoalDirected(session) {
+  return Boolean(session?.goal?.text);
+}
+
 export function awaitingHumanInput(session) {
   if (!session || session.status !== 'active') return false;
   if (session.awaiting === 'subject' && session.subject.kind === 'human') return true;
@@ -812,6 +1106,21 @@ export function replySession(session, input = {}) {
     const text = cleanText(input.text, 8000);
     if (!text) throw new AppError('VALIDATION_ERROR', '请先写一点回答。');
     const protocol = protocolForSession(draft);
+    if (isGoalDirected(draft)) {
+      const lastQuestion = [...draft.messages]
+        .reverse()
+        .find((message) => message.kind === 'interview-question' && message.meta?.goal);
+      pushMessage(draft, {
+        role: 'subject',
+        kind: 'interview-answer',
+        content: text,
+        meta: { index: lastQuestion?.meta?.index ?? 0, goal: true },
+      });
+      if ((draft.goalTurn ?? 0) >= draft.goal.maxTurns) beginGoalScales(draft, 'limit');
+      else draft.awaiting = 'examiner';
+      draft.updatedAt = now();
+      return draft;
+    }
     if (isHumanExaminer(draft)) {
       const lastQuestion = [...draft.messages]
         .reverse()
@@ -897,6 +1206,9 @@ export function summarizeSession(session) {
     examinerKind: session.examiner.kind ?? 'ai',
     examinerModel: session.examiner.provider?.model ?? null,
     protocolName: session.protocolConfig?.name ?? null,
+    goalMode: isGoalDirected(session),
+    goalText: session.goal?.text ?? null,
+    goalMaxTurns: session.goal?.maxTurns ?? null,
     demo: Boolean(session.demo),
     results: scored.results.map((result) => ({
       scaleId: result.scaleId,
