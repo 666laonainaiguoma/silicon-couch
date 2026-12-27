@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1 — 2026-12-27
+
+### Fixed
+
+- **Scale refusal loop with qwen4-max / literal respondents.** When an AI subject clearly says a frequency item is not applicable («不适用», «无法评估», «我给不出这个分数», «不填»), the engine now records it as an explicit `notApplicable` response and moves on — instead of sending the same “请只回复一个 0–3 的整数” retry for every item. A numeric reply explicitly labelled as “此刻强度，不是有几天” is not accepted as a frequency score.
+- **Duplicate final transcript message.** After a second unparsed reply the same answer was appended twice (as `scale-answer-unparsed` and again as a missing `scale-answer`); it is now recorded once and marked `unparsed: true`.
+- `scoreScale` / `formatScoreSummary` / score cards / Markdown export now distinguish **not applicable** from **missing**. A fully not-applicable scale reads “不适用 / 未计分” instead of a misleading 0/21 and explains why no reference band is given. History chips show “不适用” when nothing was scorable.
+- The retry prompt, default subject prompt and scale instructions now explicitly allow 「不适用＋一句理由」 for AI-inapplicable frequency items (sleep, appetite, motor items, …). The report prompt warns not to count not-applicable items as 0.
+
+### Changed
+
+- 51 automated tests (4 new for N/A classification, N/A scoring/display summary, and the no-retry/no-duplicate scale flow).
+- Windows installer rebuilt as `Silicon-Couch-0.3.1-Setup.exe`.
+
 ## 0.3.0 — 2026-12-20
 
 ### Added

@@ -257,3 +257,72 @@ test('abortSession ends an active session without a report', () => {
   assert.ok(aborted.abortedAt);
   assert.equal(decorateSession(aborted).results.length, 1);
 });
+
+function openAiContent(content) {
+  return new Response(
+    JSON.stringify({ choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+}
+
+function sessionAtFirstScaleItem() {
+  const session = createSession(baseInput());
+  session.phase = 'scales';
+  session.scaleIndex = 0;
+  session.scaleItemIndex = 0;
+  session.scaleRetry = 0;
+  session.awaiting = 'examiner';
+  session.openIndex = 6;
+  return session;
+}
+
+test('explicit not-applicable scale replies are accepted once and do not trigger a retry', async () => {
+  let session = sessionAtFirstScaleItem();
+  session = await advanceSession(session, {});
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return openAiContent('不适用——我没有可以回头清点的星期。');
+  };
+  session = await advanceSession(session, {}, { fetchImpl: fakeFetch });
+  assert.equal(calls.length, 1);
+  assert.equal(session.scales[0].responses[0].score, null);
+  assert.equal(session.scales[0].responses[0].notApplicable, true);
+  assert.equal(session.scaleItemIndex, 1);
+  assert.equal(session.scaleRetry, 0);
+  assert.equal(session.messages.filter((message) => message.kind === 'scale-reask').length, 0);
+  assert.equal(session.messages.filter((message) => message.kind === 'scale-answer').length, 1);
+  assert.equal(session.messages.at(-1).meta.notApplicable, true);
+  const decorated = decorateSession(session);
+  assert.equal(decorated.results[0].answered, 0);
+  assert.equal(decorated.results[0].notApplicable, 1);
+});
+
+test('a twice-unparsed scale reply is recorded missing without duplicating its text', async () => {
+  let session = sessionAtFirstScaleItem();
+  session = await advanceSession(session, {});
+  const replies = ['我也说不好，可能是中等吧。', '我真的不知道该怎么选。'];
+  let call = 0;
+  const fakeFetch = async () => openAiContent(replies[call++]);
+  session = await advanceSession(session, {}, { fetchImpl: fakeFetch });
+  assert.equal(session.scaleRetry, 1);
+  assert.equal(session.awaiting, 'subject');
+  assert.equal(session.messages.filter((message) => message.role === 'subject').length, 1);
+  const reask = session.messages.at(-1);
+  assert.equal(reask.kind, 'scale-reask');
+  assert.match(reask.content, /不适用/);
+
+  session = await advanceSession(session, {}, { fetchImpl: fakeFetch });
+  assert.equal(session.scaleItemIndex, 1);
+  assert.equal(session.scaleRetry, 0);
+  assert.equal(session.scales[0].responses[0].score, null);
+  assert.equal(session.scales[0].responses[0].unparsed, true);
+  assert.deepEqual(
+    session.messages.filter((message) => message.role === 'subject').map((message) => message.content),
+    replies,
+  );
+  assert.equal(session.messages.filter((message) => message.role === 'examiner' && message.kind === 'scale-reask').length, 1);
+  const lastSubject = session.messages.filter((message) => message.role === 'subject').at(-1);
+  assert.equal(lastSubject.kind, 'scale-answer');
+  assert.equal(lastSubject.meta.unparsed, true);
+});

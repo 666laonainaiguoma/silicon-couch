@@ -498,10 +498,14 @@ function renderHistory() {
       const chips =
         session.status === 'completed' && Array.isArray(session.results)
           ? session.results
-              .map(
-                (result) =>
-                  `<span class="history-score"><b>${esc(result.name)}</b> ${result.complete ? `${result.total}/${result.max}${result.band ? ` ${esc(result.band.label)}` : ''}` : '未完整'}</span>`,
-              )
+              .map((result) => {
+                const detail = result.complete
+                  ? `${result.total}/${result.max}${result.band ? ` ${esc(result.band.label)}` : ''}`
+                  : result.answered === 0 && result.notApplicable
+                    ? '不适用'
+                    : '未完整';
+                return `<span class="history-score"><b>${esc(result.name)}</b> ${detail}</span>`;
+              })
               .join('')
           : `<span class="history-score">${session.status === 'active' ? '访谈 / 量表进行中' : '未生成报告'}</span>`;
       const body = `<h3>${esc(session.title)}</h3><p>${esc(session.subjectLabel)} · ${esc(styleLabel)} · ${esc(kindLabel)}${hostLabel}${protocolTag}</p>`;
@@ -786,7 +790,11 @@ function metaTagFor(session, message) {
     return `访谈 · ${pad2(meta.index + 1)} / ${pad2(protocolQuestionList(session).length)}`;
   }
   if (scale && Number.isInteger(meta.index)) {
-    return `${scale.name} · ${pad2(meta.index + 1)} / ${pad2(scale.itemCount)}`;
+    let tag = `${scale.name} · ${pad2(meta.index + 1)} / ${pad2(scale.itemCount)}`;
+    if (message.kind === 'scale-answer' && meta.notApplicable) tag += ' · 不适用';
+    else if (message.kind === 'scale-answer-unparsed') tag += ' · 未读出分数';
+    else if (message.kind === 'scale-answer' && !Number.isInteger(meta.score)) tag += ' · 未计分';
+    return tag;
   }
   if (message.kind === 'scale-reask') return '请补充分数';
   return '';
@@ -1526,8 +1534,9 @@ function renderMarkdown(source) {
 
 function renderScoreCard(result) {
   const definition = state.meta.protocol.scales.find((scale) => scale.id === result.scaleId);
+  const allNA = !result.complete && result.answered === 0 && result.notApplicable > 0;
   const bandKey = result.complete ? result.band?.key ?? 'incomplete' : 'incomplete';
-  const bandLabel = result.complete ? result.band?.label ?? '—' : '作答不完整';
+  const bandLabel = result.complete ? result.band?.label ?? '—' : allNA ? '不适用' : '作答不完整';
   const totalPercent = result.max ? (result.total / result.max) * 100 : 0;
   let segments = '';
   let previous = 0;
@@ -1548,10 +1557,18 @@ function renderScoreCard(result) {
   const itemRows = result.items
     .map(
       (item, index) =>
-        `<li><span>${index + 1}. ${esc(item.text)}</span><span>${item.score === null ? '—' : item.score}</span></li>`,
+        `<li><span>${index + 1}. ${esc(item.text)}</span><span>${item.status === 'not_applicable' ? '不适用' : item.score === null ? '—' : item.score}</span></li>`,
     )
     .join('');
   const caption = definition?.humanNote ?? '';
+  const naNote = result.notApplicable ? ` · ${result.notApplicable} 题不适用` : '';
+  const totalDisplay = result.answered === 0 && !result.complete ? '—' : result.total;
+  const denomDisplay = result.answered === 0 && !result.complete ? '' : `/ ${result.max}`;
+  const denomNote = result.complete
+    ? '角色自评总分'
+    : allNA
+      ? '未计分'
+      : `已作答 ${result.answered}/${result.itemCount} 题${naNote}`;
   return `
     <article class="score-card">
       <div class="score-head">
@@ -1559,9 +1576,9 @@ function renderScoreCard(result) {
         <span class="band-chip band-${esc(bandKey)}">${esc(bandLabel)}</span>
       </div>
       <div class="score-total">
-        <span class="score-number">${result.total}</span>
-        <span class="score-denom">/ ${result.max}</span>
-        <span class="score-denom-note">${result.complete ? '角色自评总分' : `已作答 ${result.answered}/${result.itemCount} 题`}</span>
+        <span class="score-number">${totalDisplay}</span>
+        <span class="score-denom">${denomDisplay}</span>
+        <span class="score-denom-note">${denomNote}</span>
       </div>
       <div class="score-track" role="img" aria-label="${esc(result.name)} 得分 ${result.total}，满分 ${result.max}，人类参考带：${esc(bandLabel)}">
         <div class="score-track-inner">${segments}</div>
@@ -1569,7 +1586,7 @@ function renderScoreCard(result) {
       </div>
       <div class="score-ticks"><span>0</span><span>${result.max}</span></div>
       ${topItems ? `<div class="score-top-items">${topItems}</div>` : ''}
-      <p class="score-caption">${esc(caption)}${result.complete ? '' : ' 本次作答不完整，因此不提供参考带。'}</p>
+      <p class="score-caption">${esc(caption)}${result.complete ? '' : allNA ? ' 本次条目全部明确标记为不适用，因此不提供参考带。' : ' 本次作答不完整，因此不提供参考带。'}</p>
       <details class="score-details">
         <summary>逐题分数</summary>
         <ol class="score-item-list">${itemRows}</ol>

@@ -28,7 +28,8 @@ function dateLabel(session) {
 
 function tableLine(result) {
   const band = result.complete ? result.band?.label ?? '—' : '作答不完整';
-  return `| ${result.name} | ${result.total}/${result.max} | ${band} | ${result.answered}/${result.itemCount} |`;
+  const na = result.notApplicable ? `（${result.notApplicable} 题不适用）` : '';
+  return `| ${result.name} | ${result.total}/${result.max} | ${band} | ${result.answered}/${result.itemCount}${na} |`;
 }
 
 function exportTranscript(session) {

@@ -61,6 +61,41 @@ export function parseScaleScore(input) {
 }
 
 /**
+ * Replies like “不适用”, “无法评估” or “我给不出这个数字” are not failed
+ * numeric answers. For an AI subject especially, a frequency item can be
+ * meaningless (e.g. sleep or appetite). Record those as explicit N/A instead
+ * of pressing the subject to invent a number.
+ */
+const NOT_APPLICABLE_TEXT =
+  /不适用|无法评估|无法作答|无法回答|无法评分|不能作答|拒绝作答|跳过(?:这|该)?题|不填|给不出|给不了|无法给出|无法提供|没法给|不能给|无法判断/;
+const LEADING_NOT_APPLICABLE =
+  /^[\s>*_`"'“”‘’【】[\]（）()\-—–]*?(?:不适用|无法评估|无法作答|无法回答|无法评分|不能作答|拒绝作答|不填|我给不出|我给不了|给不出|给不了|无法给出|无法提供|没法给|不能给|无法判断)/;
+const INTENSITY_NOT_FREQUENCY =
+  /(?:此刻|当前|现在)[^。\n]{0,12}强度|强度[^。\n]{0,12}(?:不是|并非)[^。\n]{0,12}(?:频率|有几天)|不是[^。\n]{0,6}(?:["“”']?有几天)/;
+
+export function isScaleNotApplicable(input) {
+  return typeof input === 'string' && NOT_APPLICABLE_TEXT.test(input);
+}
+
+/**
+ * Classify one scale reply as a 0–3 score, an explicit not-applicable reply,
+ * or an unparsed reply that deserves one retry.
+ */
+export function assessScaleAnswer(input) {
+  const text = String(input ?? '').replace(/\r\n?/g, '\n').trim();
+  if (LEADING_NOT_APPLICABLE.test(text)) return { kind: 'not_applicable', score: null };
+  const score = parseScaleScore(input);
+  if (score !== null) {
+    if (INTENSITY_NOT_FREQUENCY.test(text)) {
+      return { kind: 'not_applicable', score: null, reason: 'not_frequency' };
+    }
+    return { kind: 'score', score };
+  }
+  if (NOT_APPLICABLE_TEXT.test(text)) return { kind: 'not_applicable', score: null };
+  return { kind: 'unparsed', score: null };
+}
+
+/**
  * Score one standardised scale from an array of responses.
  * Each response may be a number or an object like { score: 2, reason: "..." }.
  * Missing responses are represented by null / undefined and make `complete` false.
@@ -81,6 +116,11 @@ export function scoreScale(scaleId, responses = []) {
   const missing = scores
     .map((score, index) => (score === null ? index : -1))
     .filter((index) => index !== -1);
+  const notApplicable = missing.filter((index) => {
+    const response = responses[index];
+    return Boolean(response && typeof response === 'object' && response.notApplicable === true);
+  });
+  const unanswered = missing.filter((index) => !notApplicable.includes(index));
   const total = scores.reduce((sum, score) => sum + (score ?? 0), 0);
   const complete = missing.length === 0;
   const band = complete ? scale.bands.find((candidate) => total <= candidate.max) ?? null : null;
@@ -95,11 +135,19 @@ export function scoreScale(scaleId, responses = []) {
     itemCount: scores.length,
     complete,
     missing,
+    notApplicable: notApplicable.length,
+    unanswered: unanswered.length,
     band: band ? { label: band.label, key: band.key } : null,
     items: scores.map((score, index) => ({
       id: scale.items[index].id,
       text: scale.items[index].text,
       score,
+      status:
+        score !== null
+          ? 'answered'
+          : notApplicable.includes(index)
+            ? 'not_applicable'
+            : 'missing',
     })),
   };
 }
@@ -138,7 +186,13 @@ export function formatScoreSummary(results) {
   return results
     .map((result) => {
       if (!result.complete) {
-        return `${result.name}：已作答 ${result.answered}/${result.itemCount} 题，总分 ${result.total}/${result.max}（作答不完整，无法定参考带）。`;
+        if (result.answered === 0 && result.notApplicable === result.itemCount) {
+          return `${result.name}：全部 ${result.itemCount} 题明确标记为不适用（未计分，无法定参考带）。`;
+        }
+        const details = [`已作答 ${result.answered}/${result.itemCount} 题`];
+        if (result.notApplicable) details.push(`另有 ${result.notApplicable} 题不适用`);
+        if (result.unanswered) details.push(`${result.unanswered} 题未作答`);
+        return `${result.name}：${details.join('，')}，总分 ${result.total}/${result.max}（作答不完整，无法定参考带）。`;
       }
       const top = result.items
         .filter((item) => item.score !== null)

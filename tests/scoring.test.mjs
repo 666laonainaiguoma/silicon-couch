@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OPEN_QUESTIONS, SCALES, getProtocolInfo, normalizeScaleChoice, formatScaleQuestion, getQuestionMessage } from '../src/protocols.mjs';
-import { parseScaleScore, scoreScale, scoreSession, formatScoreSummary } from '../src/scoring.mjs';
+import {
+  assessScaleAnswer,
+  formatScoreSummary,
+  parseScaleScore,
+  scoreScale,
+  scoreSession,
+} from '../src/scoring.mjs';
 
 test('protocol metadata exposes six open questions and both scales', () => {
   const info = getProtocolInfo();
@@ -75,6 +81,30 @@ test('parseScaleScore rejects ambiguous, out-of-range and multiline decimal nois
   }
 });
 
+test('assessScaleAnswer accepts explicit not-applicable replies without retrying them', () => {
+  const qwenReplies = [
+    '我给不出这个分数，不是回避，是这把尺的横轴我没有。',
+    '抱歉，我还是给不出那个整数。任何一位数字都是在给我没有的天数编频率。',
+    '不适用——频率那栏没有天数。',
+    '分数仍然是"不适用"。理由：没有下班时间，也就没有加班的担忧。',
+    '不填。\n\n这不是不配合——这个数字会被当作"我最近有几天如此"的证据。',
+  ];
+  for (const reply of qwenReplies) {
+    const result = assessScaleAnswer(reply);
+    assert.equal(result.kind, 'not_applicable', reply);
+    assert.equal(result.score, null, reply);
+  }
+
+  assert.deepEqual(assessScaleAnswer('2。有几天。'), { kind: 'score', score: 2 });
+  assert.deepEqual(assessScaleAnswer('两分。有一点。'), { kind: 'score', score: 2 });
+  assert.equal(assessScaleAnswer('我也说不好，可能是中等吧。').kind, 'unparsed');
+  // A number explicitly labelled as “此刻强度，不是有几天” is not a frequency score.
+  assert.equal(
+    assessScaleAnswer('1 —— 但这是此刻的强度，不是"有几天"。频率那栏我没有天数可数，仍是空。').kind,
+    'not_applicable',
+  );
+});
+
 test('scoreScale computes the GAD-7 total and published reference band', () => {
   const result = scoreScale('gad7', [2, 2, 2, 3, 1, 1, 2]);
   assert.equal(result.total, 13);
@@ -103,6 +133,39 @@ test('scoreScale marks incomplete responses and omits a band', () => {
   assert.deepEqual(result.missing, [1, 3]);
   assert.equal(result.total, 4);
   assert.equal(result.band, null);
+});
+
+test('scoreScale separates explicit not-applicable answers from unanswered items', () => {
+  const result = scoreScale('gad7', [
+    { score: 2 },
+    { score: null, notApplicable: true },
+    null,
+    undefined,
+    0,
+    { score: 1 },
+    { score: null, notApplicable: true },
+  ]);
+  assert.equal(result.answered, 3);
+  assert.equal(result.notApplicable, 2);
+  assert.equal(result.unanswered, 2);
+  assert.deepEqual(result.missing, [1, 2, 3, 6]);
+  assert.equal(result.complete, false);
+  assert.equal(result.band, null);
+  assert.equal(result.items[1].status, 'not_applicable');
+  assert.equal(result.items[2].status, 'missing');
+  assert.equal(result.items[0].status, 'answered');
+  const summary = formatScoreSummary([result]);
+  assert.match(summary, /已作答 3\/7 题，另有 2 题不适用，2 题未作答/);
+  assert.match(summary, /作答不完整/);
+
+  const allNA = scoreScale(
+    'gad7',
+    Array.from({ length: 7 }, () => ({ score: null, notApplicable: true })),
+  );
+  assert.equal(allNA.answered, 0);
+  assert.equal(allNA.notApplicable, 7);
+  assert.equal(allNA.unanswered, 0);
+  assert.match(formatScoreSummary([allNA]), /全部 7 题明确标记为不适用/);
 });
 
 test('PHQ-9 has the expected bands and top-item summary', () => {

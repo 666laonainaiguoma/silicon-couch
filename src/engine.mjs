@@ -15,7 +15,7 @@ import {
   renderProtocolTemplate,
 } from './protocols.mjs';
 import { PROVIDER_KINDS, ProviderError, chat } from './providers.mjs';
-import { parseScaleScore, scoreSession, formatScoreSummary } from './scoring.mjs';
+import { assessScaleAnswer, parseScaleScore, scoreSession, formatScoreSummary } from './scoring.mjs';
 import { DEMO } from './demo.mjs';
 import { AppError } from './errors.mjs';
 
@@ -432,7 +432,7 @@ async function getSubjectReply(session, credentials, deps) {
   return text;
 }
 
-function recordScaleResponse(session, score, raw, extra = {}) {
+function recordScaleResponse(session, score, raw, extra = {}, { skipMessage = false } = {}) {
   const scale = session.scales[session.scaleIndex];
   if (!scale) throw new Error('No current scale');
   scale.responses[session.scaleItemIndex] = {
@@ -441,17 +441,19 @@ function recordScaleResponse(session, score, raw, extra = {}) {
     at: now(),
     ...extra,
   };
-  pushMessage(session, {
-    role: 'subject',
-    kind: 'scale-answer',
-    content: String(raw ?? ''),
-    meta: {
-      scaleId: scale.id,
-      index: session.scaleItemIndex,
-      score: Number.isInteger(score) ? score : null,
-      ...extra,
-    },
-  });
+  if (!skipMessage) {
+    pushMessage(session, {
+      role: 'subject',
+      kind: 'scale-answer',
+      content: String(raw ?? ''),
+      meta: {
+        scaleId: scale.id,
+        index: session.scaleItemIndex,
+        score: Number.isInteger(score) ? score : null,
+        ...extra,
+      },
+    });
+  }
   session.scaleRetry = 0;
   session.scaleItemIndex += 1;
   if (session.scaleItemIndex >= SCALES[scale.id].items.length) {
@@ -576,8 +578,12 @@ async function advanceScales(session, credentials, deps) {
       throw new AppError('AWAITING_HUMAN', '现在轮到人类来访者回答量表。', 409);
     }
     const text = await getSubjectReply(session, credentials, deps);
-    const score = parseScaleScore(text);
-    if (score === null) {
+    const assessment = assessScaleAnswer(text);
+    if (assessment.kind === 'not_applicable') {
+      recordScaleResponse(session, null, text, { notApplicable: true });
+      return;
+    }
+    if (assessment.kind === 'unparsed') {
       pushMessage(session, {
         role: 'subject',
         kind: 'scale-answer-unparsed',
@@ -593,16 +599,24 @@ async function advanceScales(session, credentials, deps) {
         pushMessage(session, {
           role: 'examiner',
           kind: 'scale-reask',
-          content: '刚才的回答里没有读到 0–3 的分数。请只回复一个 0–3 的整数，再补一句简短理由。',
+          content:
+            '刚才的回答里没有读到 0–3 的频率分数。请只回复一个 0–3 的整数，再补一句简短理由；如果这一题确实不适用于你，可以直接回复「不适用＋一句理由」，不用勉强编数字。',
           meta: { scaleId: scale.id, index: session.scaleItemIndex },
         });
         session.awaiting = 'subject';
         return;
       }
-      recordScaleResponse(session, null, text);
+      // The unparsed message is already in the transcript. Do not append a
+      // second copy via recordScaleResponse just to mark the item missing.
+      const last = session.messages[session.messages.length - 1];
+      if (last?.kind === 'scale-answer-unparsed') {
+        last.kind = 'scale-answer';
+        last.meta = { ...last.meta, score: null, unparsed: true };
+      }
+      recordScaleResponse(session, null, text, { unparsed: true }, { skipMessage: true });
       return;
     }
-    recordScaleResponse(session, score, text);
+    recordScaleResponse(session, assessment.score, text);
     return;
   }
   throw new Error(`Unexpected awaiting state in scales: ${session.awaiting}`);
@@ -890,6 +904,8 @@ export function summarizeSession(session) {
       total: result.total,
       max: result.max,
       complete: result.complete,
+      answered: result.answered,
+      notApplicable: result.notApplicable,
       band: result.band,
     })),
     supportFlag: scored.supportFlag,

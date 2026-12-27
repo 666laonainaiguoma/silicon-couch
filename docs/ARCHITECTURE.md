@@ -87,7 +87,13 @@ status=completed · report.author="human" · report.examinerModel=null
 
 ### 量表答案解析
 
-`parseScaleScore()`（`src/scoring.mjs`）接受 `2。…`、`2 分——…`、`评分：2 分`、`我选 3 分`、`两分`、`{"score": 2}` 等。只接受单个 0–3；`12`、`2.5`、`四` 都不接受。若 AI 来访者的回答解析失败，状态机会追加一次「请只回复一个 0–3 的整数」；第二次仍失败则把该项记为 `null`，`complete=false`，不落入参考带。
+`assessScaleAnswer()`（`src/scoring.mjs`）把一题的 AI 回答分成三类：`score`、`not_applicable`、`unparsed`。它先看是否以不适用措辞开头（如「不适用」「无法评估」「我给不出这个分数」「不填」），再看 `parseScaleScore()`；以「此刻强度，不是有几天」这类明确的非频率数字作答也归为 `not_applicable`。
+
+- `not_applicable`：记录 `{score: null, notApplicable: true}`，**不再重试**，直接进入下一题。
+- `unparsed`：追加一次重答提示（提示里明确允许「不适用＋一句理由」）；第二次仍无法解析，则把最新一条未解析消息转成 `scale-answer` 并在响应中记 `{score: null, unparsed: true}`，**不再重复追加同一条回答**。
+- 计分仍只把 0–3 整数当作分数；`scoreScale` 另外报告 `notApplicable` / `unanswered` 计数，并使 `complete=false`、`band=null`。只要存在未计分项就不提供参考带。
+
+`parseScaleScore()` 接受 `2。…`、`2 分——…`、`评分：2 分`、`我选 3 分`、`两分`、`{"score": 2}` 等，只接受单个 0–3；`12`、`2.5`、`四` 都不接受。缺失与不适用作答都不会伪造分数，报告会写明作答不完整或全部不适用。
 
 ### Session JSON（磁盘）
 
@@ -317,4 +323,4 @@ npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 
-测试覆盖（当前 47 项）：`parseScaleScore` 的各种输入；GAD‑7 / PHQ‑9 边界与缺失；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。
+测试覆盖（当前 51 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

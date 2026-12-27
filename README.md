@@ -27,7 +27,7 @@
 
 ## Windows 桌面版（安装向导）
 
-不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.3.0-Setup.exe`，双击进入安装向导：
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.3.1-Setup.exe`，双击进入安装向导：
 
 1. 安装向导语言跟随系统（内置简体中文 / English）；
 2. 选择「仅为我安装」或「为所有用户安装」；
@@ -71,7 +71,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，47 项测试
+npm test                  # Node 内置测试运行器，51 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 
@@ -170,6 +170,8 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 - **PHQ-9**：0–4 极少或无，5–9 轻度，10–14 中度，15–19 中重度，20–27 重度。
 
 这些是筛查工具在人类自评里的常用分界，对 AI 没有诊断效力。程序只在报告里显示参考带，不输出任何确诊结论；也不把模型的“角色自评”说成它的真实体验。
+
+当 AI 来访者明确回答「不适用」（如睡眠、食欲、身体动作等条目）时，程序会把它记为 `notApplicable` 并继续，不会反复逼它编数字；这类回答不会按 0 分处理。只要有未计分项，该量表就标为作答不完整、不提供参考带；若全部不适用，卡片会直接显示「不适用 · 未计分」。
 
 在最初的 2×2 试跑中（温暖/中立 × 逐题/整卷，每格 n=1），DeepSeek-V4.1-Flash 的四次总分为 13、9、12、12 / 21；没有出现“温暖组一定更高”的简单规律。出戏后，它自己说那些是角色扮演中生成的文本。那次实验的记录在 [docs/experiments/2026-12-20-deepseek-v41flash](docs/experiments/2026-12-20-deepseek-v41flash/)。
 
