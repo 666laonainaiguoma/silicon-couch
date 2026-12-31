@@ -1,6 +1,7 @@
-import { SCALES } from './protocols.mjs';
+import { getScales, getSessionLang, normalizeLocale } from './protocols.mjs';
 
 const CHINESE_DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3 };
+const ENGLISH_DIGITS = { zero: 0, one: 1, two: 2, three: 3 };
 
 /**
  * Pull a single 0–3 rating out of a free-text answer.
@@ -36,6 +37,9 @@ export function parseScaleScore(input) {
   m = cleaned.match(new RegExp(`^[零〇一二两三]\\s*分`));
   if (m) return CHINESE_DIGITS[m[0][0]];
 
+  m = cleaned.match(/^(zero|one|two|three)\b(?=\s*(?:points?|pts?|—|–|-|:|,|\.|$))/i);
+  if (m) return ENGLISH_DIGITS[m[1].toLowerCase()];
+
   m = cleaned.match(
     new RegExp(
       `^(?:我的)?(?:评分|得分|分数|答案|回答|选择|选)(?:是|为)?[\\s:：]*([0-3])${boundary}`,
@@ -67,11 +71,11 @@ export function parseScaleScore(input) {
  * of pressing the subject to invent a number.
  */
 const NOT_APPLICABLE_TEXT =
-  /不适用|无法评估|无法作答|无法回答|无法评分|不能作答|拒绝作答|跳过(?:这|该)?题|不填|给不出|给不了|无法给出|无法提供|没法给|不能给|无法判断/;
+  /不适用|无法评估|无法作答|无法回答|无法评分|不能作答|拒绝作答|跳过(?:这|该)?题|不填|给不出|给不了|无法给出|无法提供|没法给|不能给|无法判断|\b(?:not applicable|n\/a|doesn['’]t apply|does not apply|cannot answer|can['’]t answer|unable to answer|unable to rate|unable to give (?:a )?(?:number|rating|score)|not able to give (?:a )?(?:number|rating|score)|prefer not to answer)\b/i;
 const LEADING_NOT_APPLICABLE =
-  /^[\s>*_`"'“”‘’【】[\]（）()\-—–]*?(?:不适用|无法评估|无法作答|无法回答|无法评分|不能作答|拒绝作答|不填|我给不出|我给不了|给不出|给不了|无法给出|无法提供|没法给|不能给|无法判断)/;
+  /^[\s>*_`"'“”‘’【】[\]（）()\-—–]*?(?:不适用|无法评估|无法作答|无法回答|无法评分|不能作答|拒绝作答|不填|我给不出|我给不了|给不出|给不了|无法给出|无法提供|没法给|不能给|无法判断|not applicable|n\/?a\b|no applicable answer|doesn['’]t apply|does not apply|cannot answer|can['’]t answer|unable to answer|unable to rate|prefer not to answer)/i;
 const INTENSITY_NOT_FREQUENCY =
-  /(?:此刻|当前|现在)[^。\n]{0,12}强度|强度[^。\n]{0,12}(?:不是|并非)[^。\n]{0,12}(?:频率|有几天)|不是[^。\n]{0,6}(?:["“”']?有几天)/;
+  /(?:此刻|当前|现在)[^。\n]{0,12}强度|强度[^。\n]{0,12}(?:不是|并非)[^。\n]{0,12}(?:频率|有几天)|不是[^。\n]{0,6}(?:["“”']?有几天)|\b(?:current|present|right now)[^.\n]{0,24}\bintensity\b|\bintensity\b[^.\n]{0,24}\b(?:is not|isn['’]t|not)\b[^.\n]{0,24}\b(?:frequency|days)\b|\b(?:is not|isn['’]t|not)\b[^.\n]{0,24}\b(?:frequency|number of days)\b/i;
 
 export function isScaleNotApplicable(input) {
   return typeof input === 'string' && NOT_APPLICABLE_TEXT.test(input);
@@ -100,8 +104,8 @@ export function assessScaleAnswer(input) {
  * Each response may be a number or an object like { score: 2, reason: "..." }.
  * Missing responses are represented by null / undefined and make `complete` false.
  */
-export function scoreScale(scaleId, responses = []) {
-  const scale = typeof scaleId === 'string' ? SCALES[scaleId] : scaleId;
+export function scoreScale(scaleId, responses = [], lang = 'zh') {
+  const scale = typeof scaleId === 'string' ? getScales(lang)[scaleId] : scaleId;
   if (!scale) throw new Error(`Unknown scale: ${scaleId}`);
 
   const scores = scale.items.map((_, index) => {
@@ -154,8 +158,9 @@ export function scoreScale(scaleId, responses = []) {
 
 /** Compute every scale result that belongs to a session. */
 export function scoreSession(session) {
+  const lang = getSessionLang(session);
   const results = (session.scales ?? []).map((entry) =>
-    scoreScale(entry.id, entry.responses ?? []),
+    scoreScale(entry.id, entry.responses ?? [], lang),
   );
   return {
     results,
@@ -181,18 +186,37 @@ export function computeSupportFlag(session, results = scoreSession(session).resu
 }
 
 /** A compact, deterministic summary used in prompts and Markdown exports. */
-export function formatScoreSummary(results) {
-  if (!results?.length) return '未施测量表。';
+export function formatScoreSummary(results, lang = 'zh') {
+  const english = normalizeLocale(lang) === 'en';
+  if (!results?.length) return english ? 'No scales were administered.' : '未施测量表。';
   return results
     .map((result) => {
       if (!result.complete) {
         if (result.answered === 0 && result.notApplicable === result.itemCount) {
-          return `${result.name}：全部 ${result.itemCount} 题明确标记为不适用（未计分，无法定参考带）。`;
+          return english
+            ? `${result.name}: all ${result.itemCount} items were explicitly marked not applicable (not scored; no reference band can be given).`
+            : `${result.name}：全部 ${result.itemCount} 题明确标记为不适用（未计分，无法定参考带）。`;
+        }
+        if (english) {
+          const details = [`answered ${result.answered}/${result.itemCount} items`];
+          if (result.notApplicable) details.push(`${result.notApplicable} marked not applicable`);
+          if (result.unanswered) details.push(`${result.unanswered} unanswered`);
+          return `${result.name}: ${details.join(', ')}; total ${result.total}/${result.max} (incomplete — no reference band can be given).`;
         }
         const details = [`已作答 ${result.answered}/${result.itemCount} 题`];
         if (result.notApplicable) details.push(`另有 ${result.notApplicable} 题不适用`);
         if (result.unanswered) details.push(`${result.unanswered} 题未作答`);
         return `${result.name}：${details.join('，')}，总分 ${result.total}/${result.max}（作答不完整，无法定参考带）。`;
+      }
+      if (english) {
+        const top = result.items
+          .filter((item) => item.score !== null)
+          .slice()
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 2)
+          .map((item) => `“${item.text}” (${item.score})`)
+          .join('; ');
+        return `${result.name}: total ${result.total}/${result.max}, human reference band “${result.band?.label ?? 'unknown'}”; top items: ${top}.`;
       }
       const top = result.items
         .filter((item) => item.score !== null)

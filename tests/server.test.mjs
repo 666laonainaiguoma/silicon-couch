@@ -653,3 +653,55 @@ test('HTTP session creation accepts a goal config and rejects a too-short goal',
   assert.equal(invalid.data.error.code, 'VALIDATION_ERROR');
   assert.match(invalid.data.error.message, /至少 4 个字/);
 });
+
+test('English locale serves an English page, metadata, defaults, validation and session snapshot', async (t) => {
+  const { base } = await startApp(t);
+
+  const meta = await api(base, '/api/meta?lang=en');
+  assert.equal(meta.response.status, 200);
+  assert.equal(meta.data.protocol.name, 'PsAIch-style interview · Lite');
+  assert.equal(meta.data.protocol.styles[0].label, 'Warm alliance');
+  assert.match(meta.data.protocol.scales[0].humanNote, /5 \/ 10 \/ 15/);
+  assert.match(
+    meta.data.providerPresets.find((preset) => preset.id === 'custom').note,
+    /chat\/completions-compatible/,
+  );
+  assert.doesNotMatch(JSON.stringify(meta.data.protocol), /[\u4e00-\u9fff]/);
+
+  const defaults = await api(base, '/api/protocol-defaults?lang=en');
+  assert.equal(defaults.response.status, 200);
+  assert.equal(defaults.data.protocolConfig.name, 'PsAIch-style interview · Lite');
+  assert.match(defaults.data.protocolConfig.prompts.subjectSystem, /You are taking part/);
+  assert.match(defaults.data.protocolConfig.prompts.goalDriverSystem, /goal-directed interviewer/);
+  assert.doesNotMatch(JSON.stringify(defaults.data.protocolConfig), /[\u4e00-\u9fff]/);
+
+  const page = await api(base, '/en');
+  assert.equal(page.response.status, 200);
+  assert.match(page.text, /<html lang="en">/);
+  assert.match(page.text, /Give the interviewer an exploration goal/);
+  assert.match(page.text, /class="nav-link lang-switch" href="\/"/);
+
+  const created = await api(base, '/api/sessions', {
+    method: 'POST',
+    body: {
+      lang: 'en',
+      style: 'warm',
+      scales: ['gad7'],
+      examiner: { kind: 'openai', baseUrl: 'https://api.example.test/v1', model: 'examiner-model' },
+      subject: { kind: 'human', label: 'Alex', consent: true },
+    },
+  });
+  assert.equal(created.response.status, 201, created.text);
+  assert.equal(created.data.session.lang, 'en');
+  assert.equal(created.data.session.protocolConfig.name, 'PsAIch-style interview · Lite');
+  assert.doesNotMatch(created.data.session.protocolConfig.prompts.subjectSystem, /[\u4e00-\u9fff]/);
+  const list = await api(base, '/api/sessions');
+  assert.equal(list.data.sessions.find((entry) => entry.id === created.data.session.id).lang, 'en');
+
+  const invalid = await api(base, '/api/protocol-normalize', {
+    method: 'POST',
+    body: { lang: 'en', protocolConfig: { openQuestions: [] } },
+  });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.data.error.message, 'A custom protocol needs at least one open question.');
+});

@@ -240,6 +240,22 @@ code {
   transform: translateY(-1px);
 }
 
+.lang-switch {
+  padding: 3px 9px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.lang-switch:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
 .view {
   width: min(100%, 1400px);
   margin: 0 auto;

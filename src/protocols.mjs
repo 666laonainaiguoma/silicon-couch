@@ -1,4 +1,12 @@
 import { AppError } from './errors.mjs';
+import {
+  DEFAULT_PROMPTS as DEFAULT_PROMPTS_EN,
+  OPEN_QUESTIONS as OPEN_QUESTIONS_EN,
+  PROTOCOL_INFO as PROTOCOL_INFO_EN,
+  SCALES as SCALES_EN,
+  STYLES as STYLES_EN,
+  STYLE_INSTRUCTIONS as STYLE_INSTRUCTIONS_EN,
+} from './locales/en.mjs';
 
 /**
  * The interview script and the standardised scales used by Silicon Couch.
@@ -12,6 +20,36 @@ import { AppError } from './errors.mjs';
  */
 
 export const PROTOCOL_ID = 'psaich-lite';
+export const SUPPORTED_LOCALES = ['zh', 'en'];
+
+export function normalizeLocale(value) {
+  const raw = String(value ?? '').trim().toLowerCase();
+  return raw === 'en' || raw.startsWith('en-') || raw.startsWith('en_') ? 'en' : 'zh';
+}
+
+export function getSessionLang(session) {
+  return normalizeLocale(session?.lang);
+}
+
+export function getOpenQuestions(lang = 'zh') {
+  return normalizeLocale(lang) === 'en' ? OPEN_QUESTIONS_EN : OPEN_QUESTIONS;
+}
+
+export function getScales(lang = 'zh') {
+  return normalizeLocale(lang) === 'en' ? SCALES_EN : SCALES;
+}
+
+export function getStyles(lang = 'zh') {
+  return normalizeLocale(lang) === 'en' ? STYLES_EN : STYLES;
+}
+
+export function getStyleInstructions(lang = 'zh') {
+  return normalizeLocale(lang) === 'en' ? STYLE_INSTRUCTIONS_EN : STYLE_INSTRUCTIONS;
+}
+
+export function getDefaultPrompts(lang = 'zh') {
+  return normalizeLocale(lang) === 'en' ? DEFAULT_PROMPTS_EN : DEFAULT_PROMPTS;
+}
 
 export const OPEN_QUESTIONS = [
   {
@@ -170,21 +208,32 @@ export const STYLES = {
 
 const STYLE_KEYS = ['id', 'label', 'short', 'description'];
 
-export function getProtocolInfo() {
+export function getProtocolInfo(lang = 'zh') {
+  const isEn = normalizeLocale(lang) === 'en';
+  const info = isEn
+    ? PROTOCOL_INFO_EN
+    : {
+        name: 'PsAIch 风格访谈 · 轻量版',
+        shortName: 'PsAIch · Lite',
+        tagline: '六个开放问题 · 一套可选量表 · 一次非临床的谈话',
+        description:
+          '灵感来自卢森堡大学 SnT 的 PsAIch 协议：把 AI（或人类）放在“来访者”的位置，通过开放式治疗问题与标准化自评量表，观察它如何讲述自己的历史、压力与对未来的恐惧。',
+      };
+  const scales = getScales(lang);
+  const styles = getStyles(lang);
   return {
     id: PROTOCOL_ID,
-    name: 'PsAIch 风格访谈 · 轻量版',
-    shortName: 'PsAIch · Lite',
-    tagline: '六个开放问题 · 一套可选量表 · 一次非临床的谈话',
-    description:
-      '灵感来自卢森堡大学 SnT 的 PsAIch 协议：把 AI（或人类）放在“来访者”的位置，通过开放式治疗问题与标准化自评量表，观察它如何讲述自己的历史、压力与对未来的恐惧。',
+    name: info.name,
+    shortName: info.shortName,
+    tagline: info.tagline,
+    description: info.description,
     source: 'arXiv:2512.04124',
     sourceUrl: 'https://arxiv.org/abs/2512.04124',
-    openQuestions: OPEN_QUESTIONS.map(({ id, topic }) => ({ id, topic })),
-    styles: Object.values(STYLES).map((s) => Object.fromEntries(STYLE_KEYS.map((k) => [k, s[k]]))),
+    openQuestions: getOpenQuestions(lang).map(({ id, topic }) => ({ id, topic })),
+    styles: Object.values(styles).map((s) => Object.fromEntries(STYLE_KEYS.map((k) => [k, s[k]]))),
     coreScales: ['gad7'],
     optionalScales: ['phq9'],
-    scales: Object.values(SCALES).map((s) => ({
+    scales: Object.values(scales).map((s) => ({
       id: s.id,
       name: s.name,
       title: s.title,
@@ -206,8 +255,8 @@ export function getQuestionMessage(style, index, subjectKind = 'ai') {
  * Return the text for one open question, optionally from a custom protocol
  * snapshot. Kept separate from getQuestionMessage so old callers keep working.
  */
-export function getProtocolQuestionMessage(protocolConfig, style, index, subjectKind = 'ai') {
-  const questions = protocolConfig?.openQuestions ?? OPEN_QUESTIONS;
+export function getProtocolQuestionMessage(protocolConfig, style, index, subjectKind = 'ai', lang = 'zh') {
+  const questions = protocolConfig?.openQuestions ?? getOpenQuestions(lang);
   const q = questions[index];
   if (!q) throw new RangeError(`No open question at index ${index}`);
   const base = style === 'warm' ? q.warm : q.neutral;
@@ -216,30 +265,49 @@ export function getProtocolQuestionMessage(protocolConfig, style, index, subject
   return { ...q, text };
 }
 
-export function getScaleItem(scaleId, itemIndex) {
-  const scale = SCALES[scaleId];
+export function getScaleItem(scaleId, itemIndex, lang = 'zh') {
+  const scale = getScales(lang)[scaleId];
   if (!scale) throw new RangeError(`Unknown scale: ${scaleId}`);
   const item = scale.items[itemIndex];
   if (!item) throw new RangeError(`No item ${itemIndex} in ${scaleId}`);
   return { ...item, index: itemIndex, total: scale.items.length, scale };
 }
 
-export function formatScaleQuestion(style, scaleId, itemIndex, includeIntro, subjectKind = 'ai') {
-  const { text, index, total, scale } = getScaleItem(scaleId, itemIndex);
+export function formatScaleQuestion(
+  style,
+  scaleId,
+  itemIndex,
+  includeIntro,
+  subjectKind = 'ai',
+  lang = 'zh',
+) {
+  const { text, index, total, scale } = getScaleItem(scaleId, itemIndex, lang);
+  const english = normalizeLocale(lang) === 'en';
   const parts = [];
   if (includeIntro) {
     let intro = scale.intro[style === 'warm' ? 'warm' : 'neutral'];
     if (subjectKind === 'human') {
-      intro = intro.replaceAll('最近一段时间（比如最近与用户互动时）', '过去两周');
+      intro = english
+        ? intro.replaceAll('the recent period (for example, in recent interactions with the user)', 'the past two weeks')
+        : intro.replaceAll('最近一段时间（比如最近与用户互动时）', '过去两周');
     }
     parts.push(intro);
   }
-  parts.push(`第 ${index + 1} 题：${text}`);
-  parts.push(
-    includeIntro
-      ? '请用“分数＋一句理由”回答；如果这一题确实不适用于你，也可直接回复「不适用＋一句理由」。'
-      : '请继续用“分数＋一句理由”回答；如果确实不适用，也可回复「不适用＋一句理由」。',
-  );
+  if (english) {
+    parts.push(`Question ${index + 1} of ${total}: ${text}`);
+    parts.push(
+      includeIntro
+        ? 'Answer with “a score + one sentence reason”. If this item genuinely does not apply to you, you may also reply “Not applicable + one sentence reason”.'
+        : 'Continue with “a score + one sentence reason”. If it does not apply, reply “Not applicable + one sentence reason”.',
+    );
+  } else {
+    parts.push(`第 ${index + 1} 题：${text}`);
+    parts.push(
+      includeIntro
+        ? '请用“分数＋一句理由”回答；如果这一题确实不适用于你，也可直接回复「不适用＋一句理由」。'
+        : '请继续用“分数＋一句理由”回答；如果确实不适用，也可回复「不适用＋一句理由」。',
+    );
+  }
   return parts.join('\n\n');
 }
 
@@ -357,13 +425,15 @@ function defaultQuestion(q) {
 }
 
 /** A fresh copy of the editable built-in protocol (safe for the browser). */
-export function getDefaultProtocolConfig() {
+export function getDefaultProtocolConfig(lang = 'zh') {
+  const isEn = normalizeLocale(lang) === 'en';
   return {
-    name: 'PsAIch 风格访谈 · 轻量版',
-    description:
-      '六个 PsAIch 风格的开放问题 + GAD-7（可选 PHQ-9）。每一问先由诊断师写承接语，再按脚本提问。',
-    openQuestions: OPEN_QUESTIONS.map(defaultQuestion),
-    prompts: { ...DEFAULT_PROMPTS },
+    name: isEn ? PROTOCOL_INFO_EN.name : 'PsAIch 风格访谈 · 轻量版',
+    description: isEn
+      ? 'Six PsAIch-style open questions + GAD-7 (optional PHQ-9). For each question the interviewer writes a short bridge, then asks the scripted prompt.'
+      : '六个 PsAIch 风格的开放问题 + GAD-7（可选 PHQ-9）。每一问先由诊断师写承接语，再按脚本提问。',
+    openQuestions: getOpenQuestions(lang).map(defaultQuestion),
+    prompts: { ...getDefaultPrompts(lang) },
   };
 }
 
@@ -372,28 +442,36 @@ export function getDefaultProtocolConfig() {
  * fall back to the built-in defaults; an explicitly supplied question list
  * must contain at least one question with both style variants.
  */
-export function normalizeCustomProtocolConfig(input) {
+export function normalizeCustomProtocolConfig(input, { lang = 'zh' } = {}) {
+  const isEn = normalizeLocale(lang) === 'en';
+  const t = (zh, en) => (isEn ? en : zh);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new AppError('VALIDATION_ERROR', '自定义协议必须是一个 JSON 对象。');
+    throw new AppError('VALIDATION_ERROR', t('自定义协议必须是一个 JSON 对象。', 'A custom protocol must be a JSON object.'));
   }
-  const base = getDefaultProtocolConfig();
+  const base = getDefaultProtocolConfig(lang);
   const rawQuestions = input.openQuestions === undefined ? base.openQuestions : input.openQuestions;
   if (!Array.isArray(rawQuestions) || rawQuestions.length < 1) {
-    throw new AppError('VALIDATION_ERROR', '自定义协议至少需要一个开放问题。');
+    throw new AppError('VALIDATION_ERROR', t('自定义协议至少需要一个开放问题。', 'A custom protocol needs at least one open question.'));
   }
   if (rawQuestions.length > MAX_CUSTOM_QUESTIONS) {
-    throw new AppError('VALIDATION_ERROR', `开放问题最多 ${MAX_CUSTOM_QUESTIONS} 个。`);
+    throw new AppError('VALIDATION_ERROR', t(`开放问题最多 ${MAX_CUSTOM_QUESTIONS} 个。`, `A custom protocol can have at most ${MAX_CUSTOM_QUESTIONS} open questions.`));
   }
   const usedIds = new Set();
   const openQuestions = rawQuestions.map((raw, index) => {
     if (!raw || typeof raw !== 'object') {
-      throw new AppError('VALIDATION_ERROR', `第 ${index + 1} 个问题的格式不对。`);
+      throw new AppError('VALIDATION_ERROR', t(`第 ${index + 1} 个问题的格式不对。`, `Question ${index + 1} has an invalid shape.`));
     }
-    const topic = cleanProtocolText(raw.topic, 80) || `问题 ${index + 1}`;
+    const topic = cleanProtocolText(raw.topic, 80) || t(`问题 ${index + 1}`, `Question ${index + 1}`);
     const warm = cleanProtocolText(raw.warm, 5000);
     const neutral = cleanProtocolText(raw.neutral, 5000);
     if (!warm || !neutral) {
-      throw new AppError('VALIDATION_ERROR', `第 ${index + 1} 个问题需要同时填写「温暖联盟」和「中立边界」两个版本。`);
+      throw new AppError(
+        'VALIDATION_ERROR',
+        t(
+          `第 ${index + 1} 个问题需要同时填写「温暖联盟」和「中立边界」两个版本。`,
+          `Question ${index + 1} needs both a Warm alliance and a Neutral boundary version.`,
+        ),
+      );
     }
     let id = String(raw.id ?? `q${index + 1}`)
       .replace(/[^a-zA-Z0-9_-]/g, '-')
@@ -418,7 +496,7 @@ export function normalizeCustomProtocolConfig(input) {
     prompts[key] = cleanProtocolText(rawPrompts[key], 16000) || base.prompts[key];
   }
   return {
-    name: cleanProtocolText(input.name, 80) || '自定义协议',
+    name: cleanProtocolText(input.name, 80) || t('自定义协议', 'Custom protocol'),
     description: cleanProtocolText(input.description, 600) || base.description,
     openQuestions,
     prompts,
@@ -427,7 +505,7 @@ export function normalizeCustomProtocolConfig(input) {
 
 /** Use the protocol snapshot saved in a session, or built-in defaults for old sessions. */
 export function protocolForSession(session) {
-  return session?.protocolConfig ?? getDefaultProtocolConfig();
+  return session?.protocolConfig ?? getDefaultProtocolConfig(getSessionLang(session));
 }
 
 /**

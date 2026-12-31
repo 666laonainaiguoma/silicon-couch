@@ -80,6 +80,31 @@ export const PROVIDER_PRESETS = [
 
 export const PROVIDER_KINDS = new Set(['openai', 'anthropic', 'gemini']);
 
+const PROVIDER_EN_NOTES = {
+  openai: 'Also works with any OpenAI Chat Completions-style endpoint.',
+  deepseek: "Uses DeepSeek's OpenAI-compatible API.",
+  anthropic: 'Native Messages API; the server sends the anthropic-version header.',
+  google: 'Native generateContent API.',
+  openrouter: 'One key for many models — handy for choosing different models for the interviewer and the subject.',
+  ollama: 'Local models usually need no API key. Change the model name to the one you have pulled.',
+  lmstudio: 'Start the local server in LM Studio, then enter the model name you loaded.',
+  custom: 'Use any /chat/completions-compatible Base URL and model name.',
+};
+const PROVIDER_EN_LABELS = {
+  ollama: 'Ollama · Local',
+  lmstudio: 'LM Studio · Local',
+  custom: 'Custom OpenAI-compatible endpoint',
+};
+
+export function getProviderPresets(lang = 'zh') {
+  if (lang !== 'en') return PROVIDER_PRESETS;
+  return PROVIDER_PRESETS.map((preset) => ({
+    ...preset,
+    label: PROVIDER_EN_LABELS[preset.id] ?? preset.label,
+    note: PROVIDER_EN_NOTES[preset.id] ?? preset.note,
+  }));
+}
+
 export class ProviderError extends Error {
   constructor(message, options = {}) {
     super(message);
@@ -125,7 +150,11 @@ function scrub(text, apiKey) {
   return value.length > 420 ? `${value.slice(0, 417)}…` : value;
 }
 
-async function errorFromResponse(response, apiKey) {
+function err(lang, zh, en) {
+  return lang === 'en' ? en : zh;
+}
+
+async function errorFromResponse(response, apiKey, lang = 'zh') {
   let raw = '';
   try {
     raw = await response.text();
@@ -148,10 +177,15 @@ async function errorFromResponse(response, apiKey) {
   const status = response.status;
   const retryable = status === 408 || status === 409 || status === 429 || status >= 500;
   let hint = '';
-  if (status === 401 || status === 403) hint = '请检查 API Key 是否有效、是否有该模型的权限。';
-  else if (status === 404) hint = '请检查 Base URL 和模型名。';
-  else if (status === 429) hint = '触发了限流，请稍后重试。';
-  else if (status >= 500) hint = '上游服务暂时不可用，可以稍后重试。';
+  if (status === 401 || status === 403) {
+    hint = err(lang, '请检查 API Key 是否有效、是否有该模型的权限。', 'Check whether the API key is valid and has access to this model.');
+  } else if (status === 404) {
+    hint = err(lang, '请检查 Base URL 和模型名。', 'Check the Base URL and model name.');
+  } else if (status === 429) {
+    hint = err(lang, '触发了限流，请稍后重试。', 'Rate limited. Try again shortly.');
+  } else if (status >= 500) {
+    hint = err(lang, '上游服务暂时不可用，可以稍后重试。', 'The upstream service is temporarily unavailable. Try again later.');
+  }
   const message = [`HTTP ${status}`, detail && scrub(detail, apiKey), hint].filter(Boolean).join(' · ');
   return new ProviderError(message, { status, retryable });
 }
@@ -166,11 +200,11 @@ async function fetchWithTimeout(fetchImpl, url, init, timeoutMs) {
   }
 }
 
-function parseJsonResponse(text, apiKey) {
+function parseJsonResponse(text, apiKey, lang = 'zh') {
   try {
     return JSON.parse(text);
   } catch {
-    throw new ProviderError(`上游返回了无法解析的响应：${scrub(text, apiKey)}`, {
+    throw new ProviderError(err(lang, `上游返回了无法解析的响应：${scrub(text, apiKey)}`, `The upstream returned an unparseable response: ${scrub(text, apiKey)}`), {
       retryable: true,
     });
   }
@@ -198,8 +232,9 @@ function extractOpenAIMessage(data) {
 }
 
 async function chatOpenAI(provider, request, fetchImpl, timeoutMs) {
+  const lang = request.lang === 'en' ? 'en' : 'zh';
   const base = trimBase(provider.baseUrl);
-  if (!base) throw new ProviderError('缺少 Base URL。');
+  if (!base) throw new ProviderError(err(lang, '缺少 Base URL。', 'Missing Base URL.'));
   const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
   const messages = [];
   if (request.system) messages.push({ role: 'system', content: request.system });
@@ -223,21 +258,21 @@ async function chatOpenAI(provider, request, fetchImpl, timeoutMs) {
       timeoutMs,
     );
   } catch (error) {
-    throw new ProviderError(`连接失败：${scrub(error.message, provider.apiKey)}`, { retryable: true });
+    throw new ProviderError(err(lang, `连接失败：${scrub(error.message, provider.apiKey)}`, `Connection failed: ${scrub(error.message, provider.apiKey)}`), { retryable: true });
   }
-  if (!response.ok) throw await errorFromResponse(response, provider.apiKey);
+  if (!response.ok) throw await errorFromResponse(response, provider.apiKey, lang);
   const text = await response.text();
-  const data = parseJsonResponse(text, provider.apiKey);
+  const data = parseJsonResponse(text, provider.apiKey, lang);
   const choice = data?.choices?.[0];
   const { text: result, reasoningChars } = extractOpenAIMessage(data);
   const finishReason = choice?.finish_reason ?? null;
   if (!choice) {
-    throw new ProviderError('上游的响应里没有 choices。请检查 Base URL 是否是 OpenAI 兼容的聊天接口。', {
+    throw new ProviderError(err(lang, '上游的响应里没有 choices。请检查 Base URL 是否是 OpenAI 兼容的聊天接口。', 'The upstream response has no choices. Check that the Base URL points to an OpenAI-compatible chat endpoint.'), {
       retryable: false,
     });
   }
   if (!result.trim() && !request.allowEmpty) {
-    throw new ProviderError(`上游没有返回文本${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, {
+    throw new ProviderError(err(lang, `上游没有返回文本${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, `The upstream returned no text${finishReason ? ` (finish_reason: ${finishReason})` : ''}.`), {
       retryable: true,
       finishReason,
       reasoningChars,
@@ -247,8 +282,9 @@ async function chatOpenAI(provider, request, fetchImpl, timeoutMs) {
 }
 
 async function chatAnthropic(provider, request, fetchImpl, timeoutMs) {
+  const lang = request.lang === 'en' ? 'en' : 'zh';
   const base = trimBase(provider.baseUrl);
-  if (!base) throw new ProviderError('缺少 Base URL。');
+  if (!base) throw new ProviderError(err(lang, '缺少 Base URL。', 'Missing Base URL.'));
   const url = base.endsWith('/messages') ? base : `${base}/messages`;
   const body = {
     model: provider.model,
@@ -271,11 +307,11 @@ async function chatAnthropic(provider, request, fetchImpl, timeoutMs) {
       timeoutMs,
     );
   } catch (error) {
-    throw new ProviderError(`连接失败：${scrub(error.message, provider.apiKey)}`, { retryable: true });
+    throw new ProviderError(err(lang, `连接失败：${scrub(error.message, provider.apiKey)}`, `Connection failed: ${scrub(error.message, provider.apiKey)}`), { retryable: true });
   }
-  if (!response.ok) throw await errorFromResponse(response, provider.apiKey);
+  if (!response.ok) throw await errorFromResponse(response, provider.apiKey, lang);
   const text = await response.text();
-  const data = parseJsonResponse(text, provider.apiKey);
+  const data = parseJsonResponse(text, provider.apiKey, lang);
   const blocks = Array.isArray(data?.content) ? data.content : null;
   const result = blocks
     ? blocks
@@ -288,12 +324,12 @@ async function chatAnthropic(provider, request, fetchImpl, timeoutMs) {
     : 0;
   const finishReason = data?.stop_reason ?? null;
   if (!blocks) {
-    throw new ProviderError('上游的响应里没有 content 块。请检查 Base URL 是否是 Anthropic Messages API。', {
+    throw new ProviderError(err(lang, '上游的响应里没有 content 块。请检查 Base URL 是否是 Anthropic Messages API。', 'The upstream response has no content blocks. Check that the Base URL is an Anthropic Messages API endpoint.'), {
       retryable: false,
     });
   }
   if (!result.trim() && !request.allowEmpty) {
-    throw new ProviderError(`上游没有返回文本内容${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, {
+    throw new ProviderError(err(lang, `上游没有返回文本内容${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, `The upstream returned no text${finishReason ? ` (finish_reason: ${finishReason})` : ''}.`), {
       retryable: true,
       finishReason,
       reasoningChars,
@@ -303,10 +339,11 @@ async function chatAnthropic(provider, request, fetchImpl, timeoutMs) {
 }
 
 async function chatGemini(provider, request, fetchImpl, timeoutMs) {
+  const lang = request.lang === 'en' ? 'en' : 'zh';
   const base = trimBase(provider.baseUrl);
-  if (!base) throw new ProviderError('缺少 Base URL。');
+  if (!base) throw new ProviderError(err(lang, '缺少 Base URL。', 'Missing Base URL.'));
   const model = String(provider.model ?? '').replace(/^models\//, '');
-  if (!model) throw new ProviderError('缺少模型名。');
+  if (!model) throw new ProviderError(err(lang, '缺少模型名。', 'Missing model name.'));
   const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
   const contents = normalizeMessages(request.messages).map((message) => ({
     role: message.role === 'assistant' ? 'model' : 'user',
@@ -329,11 +366,11 @@ async function chatGemini(provider, request, fetchImpl, timeoutMs) {
       timeoutMs,
     );
   } catch (error) {
-    throw new ProviderError(`连接失败：${scrub(error.message, provider.apiKey)}`, { retryable: true });
+    throw new ProviderError(err(lang, `连接失败：${scrub(error.message, provider.apiKey)}`, `Connection failed: ${scrub(error.message, provider.apiKey)}`), { retryable: true });
   }
-  if (!response.ok) throw await errorFromResponse(response, provider.apiKey);
+  if (!response.ok) throw await errorFromResponse(response, provider.apiKey, lang);
   const text = await response.text();
-  const data = parseJsonResponse(text, provider.apiKey);
+  const data = parseJsonResponse(text, provider.apiKey, lang);
   const candidate = data?.candidates?.[0];
   const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : null;
   const result = parts
@@ -350,13 +387,13 @@ async function chatGemini(provider, request, fetchImpl, timeoutMs) {
     const blocked = data?.promptFeedback?.blockReason;
     throw new ProviderError(
       blocked
-        ? `上游没有返回文本（${blocked}）。`
-        : '上游的响应里没有 candidates。请检查 Base URL 是否是 Gemini generateContent 接口。',
+        ? err(lang, `上游没有返回文本（${blocked}）。`, `The upstream returned no text (${blocked}).`)
+        : err(lang, '上游的响应里没有 candidates。请检查 Base URL 是否是 Gemini generateContent 接口。', 'The upstream response has no candidates. Check that the Base URL is a Gemini generateContent endpoint.'),
       { retryable: Boolean(blocked), finishReason },
     );
   }
   if (!result.trim() && !request.allowEmpty) {
-    throw new ProviderError(`上游没有返回文本${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, {
+    throw new ProviderError(err(lang, `上游没有返回文本${finishReason ? `（finish_reason: ${finishReason}）` : ''}。`, `The upstream returned no text${finishReason ? ` (finish_reason: ${finishReason})` : ''}.`), {
       retryable: true,
       finishReason,
       reasoningChars,
@@ -376,12 +413,13 @@ async function chatGemini(provider, request, fetchImpl, timeoutMs) {
 export async function chat(provider, request, deps = {}) {
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
   const timeoutMs = deps.timeoutMs ?? 180_000;
-  if (typeof fetchImpl !== 'function') throw new ProviderError('当前 Node 环境没有 fetch。');
-  if (!provider?.model) throw new ProviderError('缺少模型名。');
+  const lang = request.lang === 'en' ? 'en' : 'zh';
+  if (typeof fetchImpl !== 'function') throw new ProviderError(err(lang, '当前 Node 环境没有 fetch。', 'This Node environment has no fetch.'));
+  if (!provider?.model) throw new ProviderError(err(lang, '缺少模型名。', 'Missing model name.'));
   if (provider.kind === 'openai') return chatOpenAI(provider, request, fetchImpl, timeoutMs);
   if (provider.kind === 'anthropic') return chatAnthropic(provider, request, fetchImpl, timeoutMs);
   if (provider.kind === 'gemini') return chatGemini(provider, request, fetchImpl, timeoutMs);
-  throw new ProviderError(`不支持的提供商类型：${String(provider.kind)}`);
+  throw new ProviderError(err(lang, `不支持的提供商类型：${String(provider.kind)}`, `Unsupported provider kind: ${String(provider.kind)}`));
 }
 
 /**
@@ -392,7 +430,7 @@ export async function chat(provider, request, deps = {}) {
  * proves the endpoint, key and model work, so a valid completion envelope is
  * a pass even when there is no visible text.
  */
-export async function testProvider(provider, deps = {}) {
+export async function testProvider(provider, deps = {}, lang = 'zh') {
   const started = Date.now();
   const result = await chat(
     provider,
@@ -401,6 +439,7 @@ export async function testProvider(provider, deps = {}) {
       messages: [{ role: 'user', content: 'ping' }],
       maxTokens: 256,
       allowEmpty: true,
+      lang,
     },
     deps,
   );

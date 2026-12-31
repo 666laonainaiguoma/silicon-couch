@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — 2026-12-31
+
+### Added
+
+- **English interface (`/en`).** The top-right pill switches between 中文 and EN. The English page has its own full UI (home, goal-directed form, session/chat, report, Protocol Lab, about dialog), not just an English README.
+- **English is session-scoped.** `POST /api/sessions` accepts `lang: "en"` and stores `session.lang`; old sessions default to Chinese. Opening a session in the other language redirects to the matching page, and the language snapshots into the report/export.
+- **English defaults for everything the models see:** six open questions (warm/neutral, AI/human wording), four editable prompts (`subjectSystem`, `reflectionSystem`, `reportSystem`, `goalDriverSystem`), style instructions, the goal-state prompt, scale questions, retry and N/A wording.
+- **Official English GAD-7 / PHQ-9 item wording and frequency labels**, English band labels (`Minimal/None`, `Mild`, …), English score summaries, support note, and `## Boundary note` in Markdown export. English N/A replies (`Not applicable`, `N/A`, `can't answer`, …) and word numbers (`two points`) are parsed.
+- English `/api/meta`, `/api/protocol-defaults`, provider preset notes, goal coverage review, report headings, and transcript labels. `GET /en` serves the English HTML shell.
+- 64 automated tests (7 new: 6 English locale/prompt/scoring/export tests + 1 HTTP/page/session test).
+
+### Changed
+
+- `getProtocolInfo/getDefaultProtocolConfig/getScales/getStyles/formatScaleQuestion/scoreScale/formatScoreSummary` accept an optional locale; all default to `zh` so the original Chinese behaviour is unchanged.
+- New source files: `src/locales/en.mjs`, `public/i18n.js`, `public/index.en.html`. The UI's Chinese literals are wrapped with a tiny `T` helper and translated via the lookup table; English prompts/scale data live on the server.
+
 ## 0.4.0 — 2026-12-27
 
 ### Added

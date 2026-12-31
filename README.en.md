@@ -4,7 +4,9 @@
 
 Pick a model to be the interviewer, then pick who sits opposite: another model's API or a human in the browser. Silicon Couch runs a fixed, PsAIch-inspired six-question interview, or a goal-directed autonomous interview — then administers GAD‑7 (optionally PHQ‑9), and asks the interviewer model to write a non-clinical observation report.
 
-![Silicon Couch home](docs/screenshots/home.png)
+**English interface:** the full English app lives at `/en` (the top-right `中文 / EN` pill switches between languages). English sessions use English default prompts, official English GAD-7 / PHQ-9 item wording, English score summaries, reports, and exports. Older sessions default to Chinese; open a session in its own language. The Chinese homepage stays at `/`.
+
+![Silicon Couch home](docs/screenshots/en-home.png)
 
 > [!WARNING]
 > This is a **non-clinical, role-play-based interview and psychometric demo**, not a medical device, therapy, or a diagnostic tool. Scale totals only locate a role-play self-report within human reference bands. They carry no diagnostic meaning for an AI, and do not diagnose a human either.
@@ -33,15 +35,15 @@ cd silicon-couch
 node src/server.mjs        # or: npm start
 ```
 
-Open <http://127.0.0.1:4317>. Click **“没有 API Key？先看一场离线演示”** to try the offline replay. To regenerate the sample report without a server: `node scripts/demo.mjs`. Tests: `npm test`.
+Open <http://127.0.0.1:4317/en> for the English interface (or <http://127.0.0.1:4317> for Chinese). With no API key, use the offline replay button to try the recorded sample. To regenerate the sample report without a server: `node scripts/demo.mjs`. Tests: `npm test`.
 
 Change the port with `PORT=4318 node src/server.mjs` (PowerShell: `$env:PORT=4318; node src/server.mjs`). By default the server binds `127.0.0.1` only.
 
-**Expert mode.** On the home screen, pick “我来当诊断师 · 专家”. You ask freely, the AI or human subject replies, you decide when to end the open interview, then GAD‑7 (+ optional PHQ‑9) is administered and deterministically scored, and you write the report in a Markdown editor (scores are shown; a template is prefilled). No interviewer API key is needed. “Reference questions” from the active protocol can be inserted with one click. GAD‑7/PHQ‑9 items, scoring and the outer non-clinical boundary remain fixed.
+**Expert mode.** On the home screen, pick “I’ll be the interviewer · Expert”. You ask freely, the AI or human subject replies, you decide when to end the open interview, then GAD‑7 (+ optional PHQ‑9) is administered and deterministically scored, and you write the report in a Markdown editor (scores are shown; a template is prefilled). No interviewer API key is needed. “Reference questions” from the active protocol can be inserted with one click. GAD‑7/PHQ‑9 items, scoring and the outer non-clinical boundary remain fixed.
 
-**Goal-directed autonomous interview.** Keep the AI examiner selected and tick “给诊断师一个探索目标，让 TA 自主提问”. Write the exploration goal (4+ characters), optional must-cover and do-not-raise lists, and choose a turn limit. Each turn the examiner returns JSON (`action`, `message`, `reason`, `progress`); the UI shows the question and expandable reasoning. It may end early after at least one answer, otherwise the turn limit closes the interview automatically. The fixed scales follow unchanged; the report adds `## 目标覆盖检视` with coverage labels and transcript citations. Scripted open questions are not used in this mode, but the subject, report and goal-decision prompts still come from the active protocol snapshot.
+**Goal-directed autonomous interview.** Keep the AI examiner selected and tick “Give the interviewer an exploration goal and let them ask their own questions”. Write the exploration goal (4+ characters), optional must-cover and do-not-raise lists, and choose a turn limit. Each turn the examiner returns JSON (`action`, `message`, `reason`, `progress`); the UI shows the question and expandable reasoning. It may end early after at least one answer, otherwise the turn limit closes the interview automatically. The fixed scales follow unchanged; the report adds `## Goal coverage review` with coverage labels and transcript citations. Scripted open questions are not used in this mode, but the subject, report and goal-decision prompts still come from the active protocol snapshot.
 
-**Your own questions and prompts.** Open “自定义协议” to edit questions and four system prompts with `{{topic}}`, `{{subjectLabel}}`, `{{styleInstruction}}`, `{{styleLabel}}`, `{{style}}`, `{{goal}}`, `{{mustCover}}`, `{{avoid}}` and `{{maxTurns}}` placeholders. Saved protocols live in `localStorage` and are snapshotted into session JSON; old sessions keep their own snapshot. Only the protocol scaffold is editable — scales, scoring and boundary notes are not. Implementation notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Your own questions and prompts.** Open “Custom protocol” to edit questions and four system prompts with `{{topic}}`, `{{subjectLabel}}`, `{{styleInstruction}}`, `{{styleLabel}}`, `{{style}}`, `{{goal}}`, `{{mustCover}}`, `{{avoid}}` and `{{maxTurns}}` placeholders. Saved protocols live in `localStorage` and are snapshotted into session JSON; old sessions keep their own snapshot. Only the protocol scaffold is editable — scales, scoring and boundary notes are not. Implementation notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How it works
 

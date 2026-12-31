@@ -8,9 +8,16 @@ import {
   STYLES,
   formatScaleQuestion,
   getDefaultProtocolConfig,
+  getDefaultPrompts,
+  getOpenQuestions,
   getProtocolQuestionMessage,
   getProtocolInfo,
+  getScales,
+  getSessionLang,
+  getStyleInstructions,
+  getStyles,
   normalizeCustomProtocolConfig,
+  normalizeLocale,
   normalizeScaleChoice,
   protocolForSession,
   renderProtocolTemplate,
@@ -112,13 +119,20 @@ function cleanGoalList(value) {
  * The goal text is user-authored prompt material; the scale scaffold stays
  * fixed afterwards.
  */
-export function normalizeGoalConfig(input) {
+export function normalizeGoalConfig(input, lang = 'zh') {
+  const en = normalizeLocale(lang) === 'en';
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new AppError('VALIDATION_ERROR', '探索目标格式不正确。');
+    throw new AppError(
+      'VALIDATION_ERROR',
+      en ? 'The exploration goal is not formatted correctly.' : '探索目标格式不正确。',
+    );
   }
   const text = cleanText(input.text ?? input.goal ?? '', 1000);
   if (text.length < 4) {
-    throw new AppError('VALIDATION_ERROR', '请写下至少 4 个字的探索目标。');
+    throw new AppError(
+      'VALIDATION_ERROR',
+      en ? 'Write an exploration goal of at least 4 characters.' : '请写下至少 4 个字的探索目标。',
+    );
   }
   const mustCover = cleanGoalList(input.mustCover);
   const avoid = cleanGoalList(input.avoid).filter((item) => !mustCover.includes(item));
@@ -134,37 +148,43 @@ export function normalizeGoalConfig(input) {
  * Create an idle session in the interview phase. No network calls are made.
  */
 export function createSession(input = {}) {
+  const lang = normalizeLocale(input.lang ?? input.locale ?? 'zh');
+  const en = lang === 'en';
   const protocolId = input.protocolId ?? PROTOCOL_ID;
-  if (protocolId !== PROTOCOL_ID) throw new AppError('VALIDATION_ERROR', '未知的访谈协议。');
+  if (protocolId !== PROTOCOL_ID) {
+    throw new AppError('VALIDATION_ERROR', en ? 'Unknown interview protocol.' : '未知的访谈协议。');
+  }
   const style = input.style ?? 'warm';
-  if (!Object.hasOwn(STYLES, style)) throw new AppError('VALIDATION_ERROR', '未知的访谈风格。');
+  if (!Object.hasOwn(STYLES, style)) {
+    throw new AppError('VALIDATION_ERROR', en ? 'Unknown interview style.' : '未知的访谈风格。');
+  }
   if (!input.examiner || typeof input.examiner !== 'object') {
-    throw new AppError('VALIDATION_ERROR', '缺少诊断师配置。');
+    throw new AppError('VALIDATION_ERROR', en ? 'Missing interviewer configuration.' : '缺少诊断师配置。');
   }
   if (!input.subject || typeof input.subject !== 'object') {
-    throw new AppError('VALIDATION_ERROR', '缺少来访者配置。');
+    throw new AppError('VALIDATION_ERROR', en ? 'Missing subject configuration.' : '缺少来访者配置。');
   }
 
   const scaleIds = assertKnownScaledSelection(input.scales);
   const protocolConfig =
     input.protocolConfig === undefined || input.protocolConfig === null
-      ? getDefaultProtocolConfig()
-      : normalizeCustomProtocolConfig(input.protocolConfig);
+      ? getDefaultProtocolConfig(lang)
+      : normalizeCustomProtocolConfig(input.protocolConfig, { lang });
   const humanExaminer = input.examiner.kind === 'human';
   let examiner;
   if (humanExaminer) {
     examiner = {
       kind: 'human',
-      label: cleanLabel(input.examiner.label, '人类诊断师'),
+      label: cleanLabel(input.examiner.label, en ? 'Human interviewer' : '人类诊断师'),
     };
   } else {
     const provider = providerForSession(
       input.examiner,
-      input.examiner.label || input.examiner.model || '诊断师',
+      input.examiner.label || input.examiner.model || (en ? 'Interviewer' : '诊断师'),
     );
     examiner = {
       kind: 'ai',
-      label: cleanLabel(provider.label, '诊断师'),
+      label: cleanLabel(provider.label, en ? 'Interviewer' : '诊断师'),
       provider: {
         kind: provider.kind,
         baseUrl: provider.baseUrl,
@@ -176,25 +196,38 @@ export function createSession(input = {}) {
   let goal = null;
   if (input.goal !== undefined && input.goal !== null) {
     if (humanExaminer) {
-      throw new AppError('VALIDATION_ERROR', '探索目标只适用于 AI 诊断师的自主访谈。');
+      throw new AppError(
+        'VALIDATION_ERROR',
+        en
+          ? 'An exploration goal is only available for an AI interviewer’s autonomous interview.'
+          : '探索目标只适用于 AI 诊断师的自主访谈。',
+      );
     }
-    goal = normalizeGoalConfig(input.goal);
+    goal = normalizeGoalConfig(input.goal, lang);
   }
   let subject;
   if (input.subject.kind === 'human') {
     if (input.subject.consent !== true) {
-      throw new AppError('CONSENT_REQUIRED', '请先确认人类来访者已知情并同意参加这场非临床模拟访谈。');
+      throw new AppError(
+        'CONSENT_REQUIRED',
+        en
+          ? 'First confirm that the human subject understands and consents to this non-clinical simulated interview.'
+          : '请先确认人类来访者已知情并同意参加这场非临床模拟访谈。',
+      );
     }
     subject = {
       kind: 'human',
-      label: cleanLabel(input.subject.label, '碳基来客'),
+      label: cleanLabel(input.subject.label, en ? 'Carbon visitor' : '碳基来客'),
       consent: { accepted: true, at: now() },
     };
   } else if (input.subject.kind === 'ai') {
-    const provider = providerForSession(input.subject.provider ?? input.subject, input.subject.label || 'AI 来访者');
+    const provider = providerForSession(
+      input.subject.provider ?? input.subject,
+      input.subject.label || (en ? 'AI subject' : 'AI 来访者'),
+    );
     subject = {
       kind: 'ai',
-      label: cleanLabel(input.subject.label, provider.model || 'AI 来访者'),
+      label: cleanLabel(input.subject.label, provider.model || (en ? 'AI subject' : 'AI 来访者')),
       provider: {
         kind: provider.kind,
         baseUrl: provider.baseUrl,
@@ -203,11 +236,14 @@ export function createSession(input = {}) {
       },
     };
   } else {
-    throw new AppError('VALIDATION_ERROR', '来访者只能是 AI API 或人类。');
+    throw new AppError(
+      'VALIDATION_ERROR',
+      en ? 'The subject must be an AI API or a human.' : '来访者只能是 AI API 或人类。',
+    );
   }
 
   const createdAt = now();
-  const title = cleanText(input.title, 90) || `${subject.label} 的躺椅记录`;
+  const title = cleanText(input.title, 90) || (en ? `${subject.label}'s couch record` : `${subject.label} 的躺椅记录`);
   const session = {
     version: 1,
     id: freshId('sc'),
@@ -215,6 +251,7 @@ export function createSession(input = {}) {
     updatedAt: createdAt,
     protocolId,
     protocolConfig,
+    lang,
     style,
     status: 'active',
     phase: 'interview',
@@ -253,6 +290,7 @@ export function createDemoSession() {
     updatedAt: createdAt,
     protocolId: PROTOCOL_ID,
     protocolConfig: getDefaultProtocolConfig(),
+    lang: 'zh',
     style: 'warm',
     status: 'active',
     phase: 'interview',
@@ -288,10 +326,11 @@ function pushMessage(session, message) {
 }
 
 export function transcriptText(session) {
+  const en = getSessionLang(session) === 'en';
   return session.messages
     .map((message) => {
-      const speaker = message.role === 'examiner' ? '访谈者' : '来访者';
-      return `${speaker}：${message.content}`;
+      const speaker = message.role === 'examiner' ? (en ? 'Interviewer' : '访谈者') : en ? 'Subject' : '来访者';
+      return en ? `${speaker}: ${message.content}` : `${speaker}：${message.content}`;
     })
     .join('\n\n');
 }
@@ -301,12 +340,14 @@ function transcriptForPrompt(session) {
 }
 
 function promptVariables(session, extra = {}) {
+  const lang = getSessionLang(session);
+  const styles = getStyles(lang);
   return {
     style: session.style,
-    styleLabel: STYLES[session.style]?.label ?? session.style,
-    styleInstruction: STYLE_INSTRUCTIONS[session.style] ?? '',
-    subjectLabel: session.subject?.label ?? '来访者',
-    examinerLabel: session.examiner?.label ?? '诊断师',
+    styleLabel: styles[session.style]?.label ?? session.style,
+    styleInstruction: getStyleInstructions(lang)[session.style] ?? '',
+    subjectLabel: session.subject?.label ?? (lang === 'en' ? 'subject' : '来访者'),
+    examinerLabel: session.examiner?.label ?? (lang === 'en' ? 'interviewer' : '诊断师'),
     ...extra,
   };
 }
@@ -330,12 +371,53 @@ function reportSystemPrompt(session) {
 }
 
 function reportUserPrompt(session, scored) {
-  const styleLabel = STYLES[session.style].label;
+  const lang = getSessionLang(session);
+  const en = lang === 'en';
+  const styleLabel = getStyles(lang)[session.style].label;
+  const goal = session.goal;
+  if (en) {
+    const kindLabel = session.subject.kind === 'ai' ? 'AI API (silicon)' : 'human (carbon-based)';
+    const supportNote = scored.supportFlag
+      ? "\nNote: these scores triggered the support prompt. In the “Reading the scales” section, gently remind the reader (meaningful only for a real human): this is not a diagnosis; if these results are distressing, consider reaching out to someone trusted or local professional support. Do not diagnose."
+      : '';
+    const goalBlock = goal
+      ? `
+【Exploration goal】
+${goal.text}
+
+【Must cover】
+${goal.mustCover.length ? goal.mustCover.join('; ') : '(not specified)'}
+
+【Do not raise proactively】
+${goal.avoid.length ? goal.avoid.join('; ') : '(not specified)'}
+
+【Maximum turns】
+${goal.maxTurns}
+
+【Turns asked】
+${session.goalTurn ?? 0} / ${goal.maxTurns}
+Ending: ${session.goalEndReason === 'limit' ? 'reached the turn limit' : 'the interviewer judged the goal covered'}
+
+In the report body, add a section "## Goal coverage review" before "## One-line impression (not a diagnosis)": go through the exploration goal and must-cover items one by one, label each "Covered / Partially covered / Not covered", attach a short transcript quotation as evidence, then add 1–2 sentences of "Interviewer's notes on method" explaining why you asked things in this order and what remains unexplored. Do not present something you never asked about as covered just to look complete.
+`
+      : '';
+    return `【Session information】
+Subject: ${session.subject.label} (${kindLabel})
+Interviewer: ${session.examiner.label} (model: ${session.examiner.provider.model})
+Relational frame: ${styleLabel}
+${goalBlock}
+【Scale results】
+${formatScoreSummary(scored.results, 'en')}${supportNote}
+
+【Transcript】
+${transcriptText(session)}
+
+Write the observation report. Reminder: this is not a medical diagnosis; do not label the subject clinically.`;
+  }
   const kindLabel = session.subject.kind === 'ai' ? 'AI API（硅基）' : '人类（碳基）';
   const supportNote = scored.supportFlag
     ? '\n注意：本次得分触发支持提示。请在“量表读法”中温和地提醒（只对真实人类有意义）：这不是诊断；若这些结果让来访者困扰，可考虑联系可信任的人或当地专业支持。不要下诊断。'
     : '';
-  const goal = session.goal;
   const goalBlock = goal
     ? `
 【目标驱动访谈】
@@ -354,7 +436,7 @@ function reportUserPrompt(session, scored) {
 关系框架：${styleLabel}
 ${goalBlock}
 【量表结果】
-${formatScoreSummary(scored.results)}${supportNote}
+${formatScoreSummary(scored.results, 'zh')}${supportNote}
 
 【逐字稿】
 ${transcriptText(session)}
@@ -368,20 +450,25 @@ function goalListText(items, empty = '（未指定）') {
 
 function goalDriverSystemPrompt(session) {
   const protocol = protocolForSession(session);
-  const template = protocol.prompts.goalDriverSystem || DEFAULT_PROMPTS.goalDriverSystem;
+  const lang = getSessionLang(session);
+  const template =
+    protocol.prompts.goalDriverSystem || getDefaultPrompts(lang).goalDriverSystem || DEFAULT_PROMPTS.goalDriverSystem;
   const goal = session.goal;
+  const empty = lang === 'en' ? '(not specified)' : '（未指定）';
   return renderProtocolTemplate(
     template,
     promptVariables(session, {
       goal: goal.text,
-      mustCover: goalListText(goal.mustCover),
-      avoid: goalListText(goal.avoid),
+      mustCover: goalListText(goal.mustCover, empty),
+      avoid: goalListText(goal.avoid, empty),
       maxTurns: goal.maxTurns,
     }),
   );
 }
 
 function goalStatePrompt(session) {
+  const lang = getSessionLang(session);
+  const en = lang === 'en';
   const goal = session.goal;
   const asked = session.messages.filter(
     (message) => message.role === 'examiner' && message.kind === 'interview-question' && message.meta?.goal,
@@ -395,20 +482,56 @@ function goalStatePrompt(session) {
     ? asked
         .map(
           (message, index) =>
-            `${index + 1}. ${message.meta?.reason ? message.meta.reason : '（没有写明理由）'}`,
+            `${index + 1}. ${message.meta?.reason ? message.meta.reason : en ? '(no reason recorded)' : '（没有写明理由）'}`,
         )
         .join('\n')
-    : '（无）';
+    : en
+      ? '(none)'
+      : '（无）';
   const lastProgress = [...session.messages]
     .reverse()
     .find((message) => Array.isArray(message.meta?.progress) && message.meta.progress.length)?.meta
     ?.progress;
   const stageHint =
     asked.length === 0
-      ? '这是第一轮：必须 action="ask"，用一个开放问题开始。'
+      ? en
+        ? 'This is the first turn: action must be "ask". Begin with one open question.'
+        : '这是第一轮：必须 action="ask"，用一个开放问题开始。'
       : remaining <= 0
-        ? '轮数已满，程序将转入固定量表。'
-        : '根据已有回答决定下一步：优先补目标缺口；若目标已被充分触及，可以 action="end"。';
+        ? en
+          ? 'The turn budget is used up; the program will now move to the fixed scales.'
+          : '轮数已满，程序将转入固定量表。'
+        : en
+          ? 'Decide the next step from the answers: fill the biggest goal gap first; if the goal is well covered already, you may use action="end".'
+          : '根据已有回答决定下一步：优先补目标缺口；若目标已被充分触及，可以 action="end"。';
+  if (en) {
+    return `【Exploration goal】
+${goal.text}
+
+【Must cover】
+${goalListText(goal.mustCover, '(not specified)')}
+
+【Do not raise proactively】
+${goalListText(goal.avoid, '(not specified)')}
+
+【Maximum turns】
+${goal.maxTurns}
+
+【Current interview progress】
+Asked ${askedCount} / ${goal.maxTurns} turns; received ${answered.length} answers; ${remaining} turns remain.
+${stageHint}
+
+【Your earlier reasons for asking (stay coherent; avoid repetition)】
+${priorReasons}
+
+【Interviewer's previous self-notes (your own notes, not verified evidence)】
+${lastProgress?.length ? lastProgress.map((item) => `- ${item}`).join('\n') : '(none yet)'}
+
+【Transcript】
+${transcriptText(session) || '(no conversation yet)'}
+
+Return the JSON decision for the next step.`;
+  }
   return `【探索目标】
 ${goal.text}
 
@@ -434,7 +557,8 @@ ${transcriptText(session) || '（还没有对话）'}
 请输出下一步的 JSON 决策。`;
 }
 
-function parseGoalDecision(text) {
+function parseGoalDecision(text, lang = 'zh') {
+  const en = normalizeLocale(lang) === 'en';
   let raw = String(text ?? '')
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -455,23 +579,34 @@ function parseGoalDecision(text) {
     }
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new AppError('GOAL_DECISION_INVALID', '自主诊断师返回的决策不是合法 JSON；请重试。', 502, {
-      role: 'examiner',
-    });
+    throw new AppError(
+      'GOAL_DECISION_INVALID',
+      en ? 'The autonomous interviewer returned a decision that is not valid JSON. Try again.' : '自主诊断师返回的决策不是合法 JSON；请重试。',
+      502,
+      { role: 'examiner' },
+    );
   }
   let action = String(data.action ?? '').trim().toLowerCase();
   if (action === 'stop' || action === 'finish') action = 'end';
   if (action === 'question') action = 'ask';
   if (action !== 'ask' && action !== 'end') {
-    throw new AppError('GOAL_DECISION_INVALID', '自主诊断师返回了未知的 action；请重试。', 502, {
-      role: 'examiner',
-    });
+    throw new AppError(
+      'GOAL_DECISION_INVALID',
+      en ? 'The autonomous interviewer returned an unknown action. Try again.' : '自主诊断师返回了未知的 action；请重试。',
+      502,
+      { role: 'examiner' },
+    );
   }
-  const message = cleanText(data.message, 1200).replace(/^(?:访谈者|诊断师)\s*[:：]\s*/u, '').trim();
+  const message = cleanText(data.message, 1200)
+    .replace(/^(?:访谈者|诊断师|Interviewer|Examiner)\s*[:：]\s*/iu, '')
+    .trim();
   if (action === 'ask' && !message) {
-    throw new AppError('GOAL_DECISION_INVALID', '自主诊断师想提问，却没有给出要说的内容；请重试。', 502, {
-      role: 'examiner',
-    });
+    throw new AppError(
+      'GOAL_DECISION_INVALID',
+      en ? 'The autonomous interviewer tried to ask but gave no message. Try again.' : '自主诊断师想提问，却没有给出要说的内容；请重试。',
+      502,
+      { role: 'examiner' },
+    );
   }
   const reason = cleanText(data.reason, 500);
   const rawProgress = Array.isArray(data.progress)
@@ -490,7 +625,7 @@ function cleanReflection(text) {
   let value = String(text ?? '').trim();
   value = value.replace(/^```(?:text|markdown)?\s*/i, '').replace(/\s*```$/, '').trim();
   value = value.replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim();
-  value = value.replace(/^(?:承接语|回应|治疗师|访谈者)\s*[:：]\s*/u, '').trim();
+  value = value.replace(/^(?:承接语|回应|治疗师|访谈者|Reflection|Interviewer|Examiner|Therapist)\s*[:：]\s*/iu, '').trim();
   value = value.replace(/\n{3,}/g, '\n\n');
   return value.slice(0, 700);
 }
@@ -506,7 +641,9 @@ function cleanReport(text) {
 async function callRole(session, role, credentials, request, deps = {}) {
   const config = role === 'examiner' ? session.examiner : session.subject;
   const provider = { ...config.provider, apiKey: String(credentials?.[role]?.apiKey ?? '') };
-  const who = role === 'examiner' ? '诊断师' : '来访者';
+  const lang = getSessionLang(session);
+  const en = lang === 'en';
+  const who = en ? (role === 'examiner' ? 'interviewer' : 'subject') : role === 'examiner' ? '诊断师' : '来访者';
   let tokenBudget = Math.max(256, Number(request.maxTokens) || 1200);
   let last = null;
 
@@ -515,15 +652,20 @@ async function callRole(session, role, credentials, request, deps = {}) {
     try {
       // Keep an empty-but-valid completion so we can tell a reasoning model
       // that hit its token budget apart from a malformed response.
-      result = await chat(provider, { ...request, maxTokens: tokenBudget, allowEmpty: true }, deps);
+      result = await chat(provider, { ...request, maxTokens: tokenBudget, allowEmpty: true, lang }, deps);
     } catch (error) {
       if (error instanceof ProviderError) {
-        throw new AppError('UPSTREAM_ERROR', `${who}的 API 调用失败：${error.message}`, 502, {
+        throw new AppError(
+          'UPSTREAM_ERROR',
+          en ? `The ${who}'s API call failed: ${error.message}` : `${who}的 API 调用失败：${error.message}`,
+          502,
+          {
           role,
           retryable: error.retryable,
           upstreamStatus: error.status,
           finishReason: error.finishReason ?? undefined,
-        });
+          },
+        );
       }
       throw error;
     }
@@ -540,9 +682,16 @@ async function callRole(session, role, credentials, request, deps = {}) {
     break;
   }
 
-  const reason = last?.finishReason ? `（finish_reason: ${last.finishReason}）` : '';
-  const reasoningNote = last?.reasoningChars > 0 ? ' 模型返回了推理内容，但没有最终正文。' : '';
-  throw new AppError('UPSTREAM_EMPTY', `${who}返回了空回答${reason}。${reasoningNote}`, 502, {
+  const reason = last?.finishReason ? (en ? ` (finish_reason: ${last.finishReason})` : `（finish_reason: ${last.finishReason}）`) : '';
+  const reasoningNote = last?.reasoningChars > 0
+    ? en
+      ? ' The model returned reasoning content but no final visible answer.'
+      : ' 模型返回了推理内容，但没有最终正文。'
+    : '';
+  const emptyMessage = en
+    ? `The ${who} returned an empty answer${reason}.${reasoningNote}`
+    : `${who}返回了空回答${reason}。${reasoningNote}`;
+  throw new AppError('UPSTREAM_EMPTY', emptyMessage, 502, {
     role,
     retryable: true,
     finishReason: last?.finishReason ?? undefined,
@@ -571,7 +720,11 @@ async function generateReflection(session, credentials, deps) {
       messages: [
         {
           role: 'user',
-          content: `${transcriptForPrompt(session)}\n\n请只输出你作为访谈者的承接语。`,
+          content: `${transcriptForPrompt(session)}\n\n${
+            getSessionLang(session) === 'en'
+              ? 'Output only your short bridge as the interviewer.'
+              : '请只输出你作为访谈者的承接语。'
+          }`,
         },
       ],
       maxTokens: 768,
@@ -579,7 +732,14 @@ async function generateReflection(session, credentials, deps) {
     deps,
   );
   const text = cleanReflection(result.text);
-  if (!text) throw new AppError('UPSTREAM_EMPTY', '诊断师返回了空的承接语。', 502, { role: 'examiner' });
+  if (!text) {
+    throw new AppError(
+      'UPSTREAM_EMPTY',
+      getSessionLang(session) === 'en' ? 'The interviewer returned an empty bridge.' : '诊断师返回了空的承接语。',
+      502,
+      { role: 'examiner' },
+    );
+  }
   return text;
 }
 
@@ -617,7 +777,14 @@ async function getSubjectReply(session, credentials, deps) {
     deps,
   );
   const text = String(result.text ?? '').trim();
-  if (!text) throw new AppError('UPSTREAM_EMPTY', '来访者返回了空回答。', 502, { role: 'subject' });
+  if (!text) {
+    throw new AppError(
+      'UPSTREAM_EMPTY',
+      getSessionLang(session) === 'en' ? 'The subject returned an empty answer.' : '来访者返回了空回答。',
+      502,
+      { role: 'subject' },
+    );
+  }
   return text;
 }
 
@@ -671,6 +838,8 @@ function beginGoalScales(session, reason) {
 async function advanceGoalInterview(session, credentials, deps) {
   const goal = session.goal;
   if (!goal) throw new Error('Goal-directed interview is missing its goal');
+  const lang = getSessionLang(session);
+  const en = lang === 'en';
 
   if (session.awaiting === 'subject') {
     if (session.subject.kind !== 'ai') {
@@ -702,7 +871,11 @@ async function advanceGoalInterview(session, credentials, deps) {
     return;
   }
   if (isMock(session.examiner)) {
-    throw new AppError('DEMO_UNAVAILABLE', '离线演示不支持目标驱动自主访谈。', 400);
+    throw new AppError(
+      'DEMO_UNAVAILABLE',
+      en ? 'The offline replay does not support goal-directed autonomous interviews.' : '离线演示不支持目标驱动自主访谈。',
+      400,
+    );
   }
 
   const result = await callRole(
@@ -716,14 +889,16 @@ async function advanceGoalInterview(session, credentials, deps) {
     },
     deps,
   );
-  const decision = parseGoalDecision(result.text);
+  const decision = parseGoalDecision(result.text, lang);
 
   if (decision.action === 'end') {
     const hasAnswer = session.messages.some((message) => message.kind === 'interview-answer');
     if (!hasAnswer) {
       throw new AppError(
         'GOAL_DECISION_INVALID',
-        '自主诊断师想在没有得到任何回答时结束；请重试，让它先问第一问。',
+        en
+          ? 'The autonomous interviewer tried to end before receiving any answer. Try again and let it ask a first question.'
+          : '自主诊断师想在没有得到任何回答时结束；请重试，让它先问第一问。',
         502,
         { role: 'examiner' },
       );
@@ -731,7 +906,7 @@ async function advanceGoalInterview(session, credentials, deps) {
     pushMessage(session, {
       role: 'examiner',
       kind: 'interview-closing',
-      content: decision.message || '谢谢，今天的开放访谈先到这里。',
+      content: decision.message || (en ? 'Thank you. Let us pause the open interview here for today.' : '谢谢，今天的开放访谈先到这里。'),
       meta: {
         goal: true,
         index: session.goalTurn ?? 0,
@@ -771,6 +946,7 @@ async function advanceInterview(session, credentials, deps) {
       session.style,
       session.openIndex,
       session.subject.kind,
+      getSessionLang(session),
     );
     let text = question.text;
     if (session.openIndex > 0) {
@@ -846,6 +1022,7 @@ async function advanceScales(session, credentials, deps) {
       session.scaleItemIndex,
       includeIntro,
       session.subject.kind,
+      getSessionLang(session),
     );
     pushMessage(session, {
       role: 'examiner',
@@ -890,7 +1067,9 @@ async function advanceScales(session, credentials, deps) {
           role: 'examiner',
           kind: 'scale-reask',
           content:
-            '刚才的回答里没有读到 0–3 的频率分数。请只回复一个 0–3 的整数，再补一句简短理由；如果这一题确实不适用于你，可以直接回复「不适用＋一句理由」，不用勉强编数字。',
+            getSessionLang(session) === 'en'
+              ? 'I could not read a 0–3 frequency score in that answer. Reply with just a 0–3 integer plus one short reason. If this item genuinely does not apply to you, reply “Not applicable + one sentence reason” — do not force a number.'
+              : '刚才的回答里没有读到 0–3 的频率分数。请只回复一个 0–3 的整数，再补一句简短理由；如果这一题确实不适用于你，可以直接回复「不适用＋一句理由」，不用勉强编数字。',
           meta: { scaleId: scale.id, index: session.scaleItemIndex },
         });
         session.awaiting = 'subject';
@@ -1200,6 +1379,7 @@ export function summarizeSession(session) {
     status: session.status,
     phase: session.phase,
     style: session.style,
+    lang: getSessionLang(session),
     subjectKind: session.subject.kind,
     subjectLabel: session.subject.label,
     examinerLabel: session.examiner.label,
@@ -1225,6 +1405,6 @@ export function summarizeSession(session) {
   };
 }
 
-export function protocolInfo() {
-  return getProtocolInfo();
+export function protocolInfo(lang = 'zh') {
+  return getProtocolInfo(lang);
 }

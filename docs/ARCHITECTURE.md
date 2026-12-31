@@ -128,6 +128,7 @@ createSession（goal，examiner.kind=ai）
   "id": "sc_ab12cd34ef56",
   "createdAt": "2026-12-20T04:00:00.000Z",
   "protocolId": "psaich-lite",
+  "lang": "zh",                      // zh | en — locale snapshot for prompts, scales, reports
   "protocolConfig": { "name": "…", "openQuestions": [ "…" ], "prompts": { "subjectSystem": "…", "reflectionSystem": "…", "reportSystem": "…", "goalDriverSystem": "…" } },
   "style": "warm",                 // warm | neutral
   "status": "active",              // active | completed | aborted
@@ -148,7 +149,7 @@ createSession（goal，examiner.kind=ai）
 }
 ```
 
-人类来访者没有 `provider`；有 `consent: {accepted: true, at}`。人类诊断师（`examiner.kind: "human"`）没有 `provider`，其报告带 `report.author: "human"` 与 `examinerModel: null`。**没有 `apiKey` 字段。** `demo` 会话的 provider kind 是内部 `mock`，仅由 `POST /api/sessions/demo` 创建，不能通过普通创建接口注入。v0.3 之前保存的旧会话没有 `protocolConfig` 和 `examiner.kind`：读取时自动回退到内置协议并视为 AI 诊断师，无需迁移。
+人类来访者没有 `provider`；有 `consent: {accepted: true, at}`。人类诊断师（`examiner.kind: "human"`）没有 `provider`，其报告带 `report.author: "human"` 与 `examinerModel: null`。**没有 `apiKey` 字段。** `demo` 会话的 provider kind 是内部 `mock`，仅由 `POST /api/sessions/demo` 创建，不能通过普通创建接口注入。v0.3 之前保存的旧会话没有 `protocolConfig` 和 `examiner.kind`：读取时自动回退到内置协议并视为 AI 诊断师，无需迁移。v0.5 之前的旧会话没有 `lang`：读取时一律视为 `zh`。
 
 ### 派生值
 
@@ -259,6 +260,15 @@ createSession（goal，examiner.kind=ai）
 - 人类专家模式下，`openQuestions` 只作为 composer 中的「参考问题」；四类 prompt 不参与专家模式。AI 诊断师脚本模式从快照读取 `openQuestions` 与 subject / reflection / report 提示词；目标驱动模式不读 `openQuestions`，改用 `goalDriverSystem`（以及 subject / report 提示词）并读取 `session.goal`。
 - 可用于提交的自定义协议 JSON 也支持从编辑器下载/导入；建议先在 UI 保存（会经过 normalize），再开始会话。
 
+### 双语 locale（v0.5）
+
+- 页面：`GET /` 服务中文 `public/index.html`，`GET /en` 服务英文 `public/index.en.html`；两者共用 `public/app.js` 与 `public/styles.css`。顶栏的语言 pill 在两种页面间切换。英文 HTML 的 `<html lang="en">` 被 `app.js` 读成 `APP_LOCALE`。
+- 前端：`public/i18n.js` 导出 `T()`。`app.js` 的中文字面量被 `T` 包裹；`T` 在英文页查 `EN_STRINGS` / `EN_TEMPLATES`（由翻译构建表生成），中文页原样返回。列表只有 `中文` 链接仍是汉字。动态的 `document.title`、toast、错误横幅同样走 `T`。
+- API：`POST /api/sessions` 接受 `lang: "en"`（也接受 `locale`），`createSession()` 把 `lang` 归一化为 `zh` / `en` 并随会话保存；`GET /api/meta?lang=en`、`GET /api/protocol-defaults?lang=en`、`POST /api/protocol-normalize`（body 的 `lang`）返回/使用英文默认值；`/en` 读取英文 HTML。若在中文页打开 `lang=en` 的会话（或反之），前端会整页跳到匹配语言的 URL，旧会话默认 `zh`。
+- 服务端翻译表：`src/locales/en.mjs` 提供 6 个英文开放问题、GAD‑7 / PHQ‑9 英文原版条目（含 `the recent period…` 的 AI 时间框架与 `the past two weeks` 的人类时间框架）、英文 `STYLES`、`STYLE_INSTRUCTIONS`、四个 `DEFAULT_PROMPTS` 和 `PROTOCOL_INFO`。`protocols.mjs` 的 `getProtocolInfo / getDefaultProtocolConfig / getScales / getStyles / getStyleInstructions / getDefaultPrompts / formatScaleQuestion` 都可用 locale 参数；默认 `zh`，旧调用不受影响。
+- `scoreSession()` 从 `session.lang` 取 locale，`scoreScale` 的条目文本与参考带标签、`formatScoreSummary` 的句子、`renderReportMarkdown` 的标题 / 边界说明 / 目标卡都跟随会话语言；`callRole` / `goalStatePrompt` / `reportUserPrompt` 同样用会话语言。`src/providers.mjs` 的 `chat` 请求可带 `lang` 以本地化上游错误提示。
+- 英文页的 `api()` 会带 `x-couch-lang: en` 请求头；目前主要用于连接测试和内部错误文案。错误的语言以调用发生的会话为准：`callRole` 与服务端验证错误按会话语言选择文案。
+
 ### 自己写客户端 / 嵌入
 
 ```js
@@ -297,7 +307,7 @@ console.log(decorateSession(s).results, s.report.markdown);
 
 ```ts
 provider = { kind: 'openai' | 'anthropic' | 'gemini', baseUrl, model, apiKey?, presetId? }
-request  = { system?: string, messages: Array<{role:'user'|'assistant', content:string}>, maxTokens?: number, allowEmpty?: boolean }
+request  = { system?: string, messages: Array<{role:'user'|'assistant', content:string}>, maxTokens?: number, allowEmpty?: boolean, lang?: 'zh' | 'en' }
 → { text: string, usage: any, finishReason: string|null, reasoningChars: number, raw: any }
 ```
 
@@ -352,4 +362,4 @@ npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 
-测试覆盖（当前 57 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；目标驱动访谈的 goal 校验、多轮自主提问、轮数上限后转入固定量表、至少一轮后的提前收束、人类来访者、自定义决策提示词、报告提示词／导出与 HTTP 创建；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。
+测试覆盖（当前 64 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；目标驱动访谈的 goal 校验、多轮自主提问、轮数上限后转入固定量表、至少一轮后的提前收束、人类来访者、自定义决策提示词、报告提示词／导出与 HTTP 创建；英文 locale 的元数据／原版量表／提示词／口语化 N/A 与英文数字解析／英文报告导出／`/en` 页面和英文会话创建；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

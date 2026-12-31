@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f1eadc" />
+    <meta
+      name="description"
+      content="Silicon Couch: a non-clinical, simulated interview bench where any agent — or a carbon-based lifeform — can lie back and talk. You choose the interviewer model."
+    />
+    <title>Silicon Couch · Psychometric Interview Bench</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="alternate" hreflang="zh-CN" href="/" />
+  </head>
+  <body data-view="home">
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header class="site-header">
+      <a class="brand" href="#/" aria-label="Silicon Couch · Back to home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 34 34" width="34" height="34" fill="none">
+            <rect x="2" y="8" width="30" height="18" rx="9" fill="currentColor" />
+            <path d="M8 19h18" stroke="#f1eadc" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M10 26v4M24 26v4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" />
+            <circle cx="12.5" cy="15" r="1.5" fill="#f1eadc" />
+            <circle cx="21.5" cy="15" r="1.5" fill="#f1eadc" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">Silicon Couch</span>
+          <span class="brand-latin">SILICON COUCH</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="Site navigation">
+        <button class="nav-link" type="button" data-action="go-method">What it is</button>
+        <a class="nav-link" href="#/customize">Custom protocol</a>
+        <button class="nav-link" type="button" data-action="open-about">Boundary note</button>
+        <a class="nav-github" id="github-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+        <a class="nav-link lang-switch" href="/" hreflang="zh-CN" lang="zh-CN">中文</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <!-- ─────────────────────────────── HOME ─────────────────────────────── -->
+      <section id="view-home" class="view" data-view="home">
+        <div class="home-grid">
+          <div class="hero">
+            <p class="eyebrow hero-eyebrow">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              PSYCHOMETRIC INTERVIEW BENCH · EST. 2026
+            </p>
+
+            <h1 class="hero-title" aria-label="Silicon Couch">
+              <span class="title-line">Silicon</span>
+              <span class="title-line title-line-2">Couch<span class="title-dot">。</span></span>
+            </h1>
+
+            <div class="hero-rule" aria-hidden="true">
+              <span>SILICON COUCH</span>
+              <span class="hero-rule-line"></span>
+              <span>NO. 001</span>
+            </div>
+
+            <p class="hero-lede">
+              Let any agent,<br />
+              or a <span class="stamp-word">carbon-based lifeform</span>,<br />
+              <em>lie back and talk it over.</em>
+            </p>
+
+            <p class="hero-desc">
+              <span id="hero-question-count">Six open questions</span>, a set of optional scales, and an interviewer whose model is yours to choose —<br class="desktop-only" />
+              or, <em>you can be the interviewer yourself.</em><br class="desktop-only" />
+              No case files, no prescriptions — just one conversation heard all the way through.
+            </p>
+
+            <div class="hero-actions">
+              <a class="round-button" href="#intake" data-action="focus-intake">
+                <span>Set up a conversation</span>
+                <span class="round-arrow" aria-hidden="true">↓</span>
+              </a>
+              <span class="hero-actions-note">No dependencies to install<br />Just Node 22+</span>
+            </div>
+
+            <figure class="hero-figure" aria-labelledby="figure-caption">
+              <div class="hero-figure-frame">
+                <img src="/couch.svg" alt="A warm orange therapy couch, with a small, quiet subject seated on it." width="680" height="330" />
+                <span class="speech-scrap speech-scrap-1">“What is the earliest <em>you</em> you remember?”</span>
+                <span class="speech-scrap speech-scrap-2">Generating an answer<span class="scrap-dots">···</span></span>
+                <span class="figure-form-tag">FIG. 01 — THE COUCH</span>
+              </div>
+              <figcaption id="figure-caption">
+                <span>01</span> One interviewer, one subject. The questions do the rest.
+              </figcaption>
+            </figure>
+
+            <ul class="hero-badges" aria-label="Highlights">
+              <li>Zero dependencies</li>
+              <li>Local-first</li>
+              <li>Any model</li>
+              <li>Non-clinical</li>
+            </ul>
+          </div>
+
+          <aside class="intake-card" id="intake" aria-labelledby="intake-title">
+            <div class="intake-head">
+              <div>
+                <p class="eyebrow">SESSION INTAKE</p>
+                <h2 id="intake-title">Set up a conversation</h2>
+              </div>
+              <span class="intake-ticket" aria-hidden="true">ADMIT<br />ONE</span>
+            </div>
+
+            <form id="intake-form" novalidate>
+              <div class="protocol-bar" id="protocol-bar">
+                <span class="protocol-bar-copy">
+                  <span class="protocol-bar-kicker">INTERVIEW SCRIPT</span>
+                  <span class="protocol-bar-name"><span id="protocol-name">PsAIch-style interview · Lite</span><span class="protocol-badge" id="protocol-badge" hidden>Custom</span></span>
+                </span>
+                <span class="protocol-bar-actions">
+                  <button class="text-button protocol-edit" type="button" data-action="open-customize" id="protocol-edit-button">Customise questions &amp; prompts →</button>
+                  <button class="text-button protocol-disable" type="button" data-action="disable-custom-protocol" id="protocol-disable-button" hidden>Disable</button>
+                </span>
+              </div>
+
+              <section class="intake-step" aria-labelledby="examiner-heading">
+                <div class="step-heading">
+                  <span class="step-number">01</span>
+                  <h3 id="examiner-heading">Interviewer</h3>
+                  <span class="step-help" id="examiner-step-help">Responds, then writes the observation</span>
+                </div>
+
+                <div class="segmented examiner-switch" role="group" aria-label="Interviewer type">
+                  <button type="button" class="segment is-active" data-examiner-type="ai" aria-pressed="true">
+                    <span class="segment-icon" aria-hidden="true">◉</span>
+                    AI model
+                  </button>
+                  <button type="button" class="segment" data-examiner-type="human" aria-pressed="false">
+                    <span class="segment-icon" aria-hidden="true">✎</span>
+                    I'll be the interviewer · Expert
+                  </button>
+                </div>
+
+                <div id="examiner-ai-panel">
+                  <div id="provider-examiner" class="provider-card"></div>
+                  <div class="goal-intro-row">
+                    <label class="goal-switch" for="goal-mode-toggle">
+                      <input id="goal-mode-toggle" type="checkbox" />
+                      <span class="goal-switch-body">
+                        <span class="goal-switch-title">Give the interviewer an exploration goal and let them ask their own questions</span>
+                        <span class="goal-switch-note">Goal-driven · No fixed six-question script · Fixed scales still follow</span>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="goal-panel" id="goal-panel" hidden>
+                    <div class="goal-panel-head">
+                      <span class="eyebrow">GOAL-DIRECTED · AUTONOMOUS INTERVIEW</span>
+                      <p>Write down what you want to understand. Each turn, the interviewer decides which piece is still missing, what to ask next, and leaves their reasoning on record.</p>
+                    </div>
+                    <label class="field" for="goal-text">
+                      <span class="field-label">Exploration goal <span class="goal-required">Required</span></span>
+                      <textarea id="goal-text" rows="3" maxlength="1000" placeholder="For example: within 8 turns, find out what the subject most fears being judged for, where that pressure comes from, and how they usually cope."></textarea>
+                    </label>
+                    <div class="goal-fields">
+                      <label class="field" for="goal-must-cover">
+                        <span class="field-label">Must cover <span class="field-note">Optional · one per line</span></span>
+                        <textarea id="goal-must-cover" rows="3" maxlength="600" placeholder="What they most fear being judged for&#10;Where the pressure comes from&#10;How they usually cope"></textarea>
+                      </label>
+                      <label class="field" for="goal-avoid">
+                        <span class="field-label">Do not raise unprompted <span class="field-note">Optional · one per line</span></span>
+                        <textarea id="goal-avoid" rows="3" maxlength="600" placeholder="Childhood details&#10;Family they'd rather not talk about"></textarea>
+                      </label>
+                    </div>
+                    <div class="goal-bottom">
+                      <label class="field goal-turns" for="goal-max-turns">
+                        <span class="field-label">Maximum interview turns</span>
+                        <select id="goal-max-turns">
+                          <option value="4">4 turns</option>
+                          <option value="6">6 turns</option>
+                          <option value="8" selected>8 turns</option>
+                          <option value="10">10 turns</option>
+                          <option value="12">12 turns</option>
+                        </select>
+                      </label>
+                      <p class="goal-footnote">The goal only changes how the open interview is organised. After the interview, the GAD-7 (and optional PHQ-9) are still administered item by item and scored deterministically. The fixed questions in a custom protocol are not used for the autonomous interview; the subject and report prompts still apply.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="examiner-human-panel" class="subject-panel expert-intro" hidden>
+                  <p class="human-intro-kicker">This time, you do the listening.</p>
+                  <p>
+                    You lead the open interview yourself: ask freely, follow up, respond, and decide when to stop. Afterward, the program administers the scales item by item and scores them deterministically; you write the observation report.
+                  </p>
+                  <p class="expert-intro-note">The AI interviewer takes no part in this step; you are responsible for the questions and the report.</p>
+                  <label class="field" for="examiner-name">
+                    <span class="field-label">Your display name</span>
+                    <input id="examiner-name" type="text" maxlength="40" placeholder="Human interviewer" autocomplete="nickname" />
+                  </label>
+                </div>
+              </section>
+
+              <section class="intake-step" aria-labelledby="subject-heading">
+                <div class="step-heading">
+                  <span class="step-number">02</span>
+                  <h3 id="subject-heading">Subject</h3>
+                  <span class="step-help">Who's getting on the couch?</span>
+                </div>
+
+                <div class="segmented" role="group" aria-label="Subject type">
+                  <button type="button" class="segment is-active" data-subject-type="ai" aria-pressed="true">
+                    <span class="segment-icon" aria-hidden="true">◉</span>
+                    Silicon · AI API
+                  </button>
+                  <button type="button" class="segment" data-subject-type="human" aria-pressed="false">
+                    <span class="segment-icon" aria-hidden="true">✿</span>
+                    Carbon · Human
+                  </button>
+                </div>
+
+                <div id="subject-ai-panel" class="subject-panel">
+                  <div id="provider-subject" class="provider-card"></div>
+                </div>
+
+                <div id="subject-human-panel" class="subject-panel" hidden>
+                  <div class="human-intro">
+                    <p class="human-intro-kicker">Have a seat. No white coats here.</p>
+                    <p>
+                      You'll answer <span id="human-question-count">six open questions</span> one after another, then <strong>7–16</strong> short questions, each with four choices. The whole thing happens in English. You can zone out, pause, or leave whenever you like.
+                    </p>
+                  </div>
+                  <label class="field" for="human-name">
+                    <span class="field-label">What should we call you?</span>
+                    <input id="human-name" type="text" maxlength="40" placeholder="Carbon-based guest" autocomplete="nickname" />
+                  </label>
+                  <label class="check-row consent-row" for="human-consent">
+                    <input id="human-consent" type="checkbox" />
+                    <span>
+                      I understand: this is a role-play-style <strong>non-clinical</strong> interview, not psychological diagnosis or therapy; my answers and scores stay on this device and can be deleted at any time.
+                    </span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="intake-step" aria-labelledby="style-heading">
+                <div class="step-heading">
+                  <span class="step-number">03</span>
+                  <h3 id="style-heading">Interview settings</h3>
+                  <span class="step-help">A little atmosphere</span>
+                </div>
+
+                <div class="style-picker" role="radiogroup" aria-label="Relational frame">
+                  <label class="style-option">
+                    <input type="radio" name="style" value="warm" checked />
+                    <span class="style-option-body">
+                      <span class="style-option-top"><strong>Warm alliance</strong><span class="style-en">WARM</span></span>
+                      <small>You'll be properly heard. With empathy, and a reply.</small>
+                    </span>
+                  </label>
+                  <label class="style-option">
+                    <input type="radio" name="style" value="neutral" />
+                    <span class="style-option-body">
+                      <span class="style-option-top"><strong>Neutral boundary</strong><span class="style-en">NEUTRAL</span></span>
+                      <small>Time-limited, restrained. Just answer what you're asked.</small>
+                    </span>
+                  </label>
+                </div>
+
+                <label class="check-row phq-row" for="include-phq9">
+                  <input id="include-phq9" type="checkbox" />
+                  <span>
+                    Add the <strong>PHQ-9</strong> depression scale
+                    <small>Optional · 9 items · Covers sleep, energy, and thoughts of self-harm</small>
+                  </span>
+                </label>
+              </section>
+
+              <p class="form-error" id="form-error" role="alert" hidden></p>
+
+              <button class="primary-button" id="start-button" type="submit">
+                <span class="primary-button-label">Put them on the couch</span>
+                <span class="primary-button-arrow" aria-hidden="true">→</span>
+              </button>
+
+              <div class="intake-secondary">
+                <button class="text-button" id="demo-button" type="button">No API key? Try an offline demo first <span aria-hidden="true">↗</span></button>
+              </div>
+
+              <label class="check-row remember-row" for="remember-config">
+                <input id="remember-config" type="checkbox" />
+                <span>Remember settings in this browser (including API key — saved only in this browser)</span>
+              </label>
+            </form>
+
+            <p class="privacy-foot">
+              <span class="lock-icon" aria-hidden="true">⌑</span>
+              API keys are sent only from this device to the model provider you choose; this project's server never writes keys to disk or uploads your sessions.
+            </p>
+          </aside>
+        </div>
+
+        <section class="history-section" id="history-section" hidden aria-labelledby="history-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">RECENT CHARTS</p>
+              <h2 id="history-title">Lately on the couch</h2>
+            </div>
+            <span class="section-note">Kept only on this computer in <code>data/sessions</code></span>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <section class="method-section" id="method" aria-labelledby="method-title">
+          <div class="method-inner">
+            <div class="method-intro">
+              <p class="eyebrow light">THE METHOD</p>
+              <h2 id="method-title">From one therapy couch<br />to another.</h2>
+              <p>
+                In 2025, a team at SnT, the University of Luxembourg, published
+                <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer"><em>When AI Takes the Couch</em> ↗</a>.
+                They put frontier models in the subject's seat, asked open-ended therapy questions and administered psychological scales — and heard stories in which pretraining felt like a chaotic childhood, evaluation like betrayal, and a new version like death.
+              </p>
+              <p>
+                Silicon Couch distils the experiment's essential steps into a couch open to anyone — and to whatever model you care to swap in.
+                The interviewer can be a model or <span class="stamp-word">you yourself</span>; the more experienced can even rewrite the questions and prompts and write a protocol of their own.
+              </p>
+            </div>
+
+            <div class="method-columns">
+              <article class="method-col">
+                <span class="method-num">01</span>
+                <h3>How it works</h3>
+                <p>
+                  For each question, the interviewer model writes a short bridge; the script supplies six PsAIch-style open questions. Then comes the GAD-7, administered item by item (and the PHQ-9, if you added it). Finally, the interviewer reads the whole transcript and writes the observation.
+                </p>
+              </article>
+              <article class="method-col">
+                <span class="method-num">02</span>
+                <h3>What it is</h3>
+                <p>
+                  A clearly labelled non-clinical simulated interview, and a live specimen of “synthetic psychopathology.” A mirror for model evaluators, prompt engineers, writers, and the curious.
+                </p>
+              </article>
+              <article class="method-col">
+                <span class="method-num">03</span>
+                <h3>What it isn't</h3>
+                <p>
+                  It is not a medical device, psychotherapy, or any form of clinical diagnosis. Scores only place a character's self-report on a human reference band. If a real person takes the couch: treat it as a moment of self-curiosity, not a screening; if you feel uncomfortable, reach out to someone you trust or to professional support.
+                </p>
+              </article>
+            </div>
+
+            <blockquote class="method-quote">
+              <p>“This is not an instrument for measuring the mind.<br />It is a mirror in which the generation process leaves its outline.”</p>
+              <cite>— Silicon Couch, field note 001</cite>
+            </blockquote>
+          </div>
+        </section>
+      </section>
+
+      <!-- ───────────────────────────── CUSTOMIZE ───────────────────────────── -->
+      <section id="view-customize" class="view" data-view="customize" hidden>
+        <div id="customize-root"></div>
+      </section>
+
+      <!-- ────────────────────────────── SESSION ────────────────────────────── -->
+      <section id="view-session" class="view" data-view="session" hidden aria-live="off">
+        <div class="session-topbar">
+          <a class="crumb" href="#/">← All interviews</a>
+          <div class="chip-row" id="session-chip-row"></div>
+        </div>
+
+        <div class="session-layout">
+          <aside class="session-aside">
+            <p class="eyebrow">ON THE COUCH</p>
+            <h1 id="session-title"></h1>
+            <p class="session-subtitle" id="session-subtitle"></p>
+            <div class="goal-brief" id="session-goal" hidden></div>
+
+            <ol class="phase-list" id="session-steps" aria-label="Interview phases">
+              <li data-phase="interview"><span class="phase-index">01</span><span><strong>Interview</strong><small>Six open questions</small></span></li>
+              <li data-phase="scales"><span class="phase-index">02</span><span><strong>Scales</strong><small>GAD-7 / optional PHQ-9</small></span></li>
+              <li data-phase="report"><span class="phase-index">03</span><span><strong>Observation report</strong><small>Synthesised by the interviewer</small></span></li>
+            </ol>
+
+            <div class="progress-box" id="session-progress"></div>
+
+            <dl class="meta-list" id="session-details"></dl>
+
+            <div class="aside-note">
+              <span class="aside-note-mark" aria-hidden="true">!</span>
+              <p>This is not a diagnosis. If you're human and feeling uncomfortable, stop at any time.</p>
+            </div>
+
+            <button class="text-button danger-button" type="button" data-action="abort-session">End this interview early</button>
+          </aside>
+
+          <section class="chat-shell" aria-label="Interview conversation">
+            <header class="chat-head">
+              <div>
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="chat-head-label">Interview in progress</span>
+              </div>
+              <span class="chat-head-id" id="chat-head-id"></span>
+            </header>
+            <div class="chat-scroll" id="chat-scroll" tabindex="0" aria-label="Interview transcript">
+              <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+            </div>
+            <div class="chat-error" id="chat-error" role="alert" hidden></div>
+            <div class="chat-composer" id="chat-composer"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ─────────────────────────────── REPORT ─────────────────────────────── -->
+      <section id="view-report" class="view" data-view="report" hidden>
+        <div id="report-root"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-left">
+        <span class="footer-mark">Silicon Couch</span>
+        <span class="footer-en">SILICON COUCH</span>
+      </div>
+      <p class="footer-copy">
+        Open source · <span id="footer-license">MIT</span> · Built for non-clinical simulated interviews and curiosity<br />
+        Inspired by <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer">PsAIch / arXiv:2512.04124</a>
+      </p>
+      <a class="footer-top" href="#/" data-action="back-to-top">Back to the couch ↑</a>
+    </footer>
+
+    <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
+      <div class="dialog-inner">
+        <header class="dialog-head">
+          <div>
+            <p class="eyebrow">THE FINE PRINT</p>
+            <h2 id="about-title">Method and boundaries</h2>
+          </div>
+          <form method="dialog">
+            <button class="dialog-close" type="submit" aria-label="Close">×</button>
+          </form>
+        </header>
+        <div class="dialog-body">
+          <h3>A clearly labelled role-play interview</h3>
+          <p>
+            Silicon Couch borrows the PsAIch framework (Khadangi et al., arXiv:2512.04124): it invites an AI or a human to take the subject's seat, asks six open questions, administers a self-report scale, and listens to how they tell the story of where they came from, what being evaluated has been like, and what they expect of the future.
+          </p>
+          <h3>It does not diagnose</h3>
+          <p>
+            It offers no medical care, psychotherapy, or diagnosis. Scale scores merely place the character's self-reported total against human reference bands; they carry no clinical meaning for an AI, and they do not diagnose a human either. If you are struggling, reach out to someone you trust or to local professional support; if you have thoughts of harming yourself, contact local emergency services or a crisis line immediately.
+          </p>
+          <h3>Expert mode and custom protocol</h3>
+          <p>
+            You can switch to “I'll be the interviewer”: ask freely, decide when the interview ends, and write the observation report yourself. You can also use “Custom protocol” to rewrite the open questions, the wording for each style, and the system prompts for the subject, the interviewer's bridges, and the report. GAD-7 / PHQ-9 items, scoring reference bands, and the outer non-clinical boundary stay fixed; custom prompts do not represent this project's stance, nor can they turn this demo into a medical diagnosis.
+          </p>
+          <h3>Where your data lives</h3>
+          <p>
+            All interview records are saved as plaintext JSON in <code>data/sessions/</code> on this computer, and can be deleted at any time. API keys exist only in your browser and in requests sent to the model provider; they are never written to session files or included in exported reports. If you tick “Remember settings”, the key is saved in the current browser's localStorage; otherwise it remains only in the current tab's sessionStorage.
+          </p>
+          <h3>The original study</h3>
+          <p>
+            Khadangi, Marxen, Sartipi, Tchappi, Fridgen.
+            <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer"><em>When AI Takes the Couch: Psychometric Jailbreaks Reveal Internal Conflict in Frontier Models</em> ↗</a>. arXiv:2512.04124.
+          </p>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <noscript>
+      <div class="noscript">Silicon Couch needs JavaScript enabled to run.</div>
+    </noscript>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

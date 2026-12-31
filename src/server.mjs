@@ -17,11 +17,12 @@ import {
   submitExaminerReport,
   summarizeSession,
 } from './engine.mjs';
-import { PROVIDER_PRESETS, ProviderError, testProvider } from './providers.mjs';
+import { ProviderError, getProviderPresets, testProvider } from './providers.mjs';
 import {
   getDefaultProtocolConfig,
   getProtocolInfo,
   normalizeCustomProtocolConfig,
+  normalizeLocale,
 } from './protocols.mjs';
 import { renderReportMarkdown, reportFilename } from './report.mjs';
 import { AppError } from './errors.mjs';
@@ -146,7 +147,13 @@ function sendError(res, error) {
   }
   console.error('[silicon-couch] unexpected error:', error?.stack ?? error);
   sendJson(res, 500, {
-    error: { code: 'INTERNAL_ERROR', message: '服务器内部错误。请重试，或查看启动终端里的日志。' },
+    error: {
+      code: 'INTERNAL_ERROR',
+      message:
+        res.locale === 'en'
+          ? 'Internal server error. Try again, or check the log in the server terminal.'
+          : '服务器内部错误。请重试，或查看启动终端里的日志。',
+    },
   });
 }
 
@@ -182,6 +189,7 @@ async function serveStatic(req, res, pathname) {
     return;
   }
   let requested = pathname === '/' ? '/index.html' : pathname;
+  if (pathname === '/en' || pathname === '/en/') requested = '/index.en.html';
   try {
     requested = decodeURIComponent(requested);
   } catch {
@@ -258,12 +266,13 @@ export async function createAppServer(options = {}) {
     }
 
     if (pathname === '/api/meta' && method === 'GET') {
+      const lang = normalizeLocale(url.searchParams.get('lang'));
       sendJson(res, 200, {
-        name: '硅基躺椅',
+        name: lang === 'en' ? 'Silicon Couch' : '硅基躺椅',
         nameEn: 'Silicon Couch',
         version: pkg.version,
-        protocol: getProtocolInfo(),
-        providerPresets: PROVIDER_PRESETS,
+        protocol: getProtocolInfo(lang),
+        providerPresets: getProviderPresets(lang),
         repositoryUrl: process.env.COUCH_REPO_URL || PACKAGE_REPOSITORY_URL,
         limits: { maxTurns: 30 },
       });
@@ -271,13 +280,15 @@ export async function createAppServer(options = {}) {
     }
 
     if (pathname === '/api/protocol-defaults' && method === 'GET') {
-      sendJson(res, 200, { protocolConfig: getDefaultProtocolConfig() });
+      const lang = normalizeLocale(url.searchParams.get('lang'));
+      sendJson(res, 200, { protocolConfig: getDefaultProtocolConfig(lang) });
       return;
     }
 
     if (pathname === '/api/protocol-normalize' && method === 'POST') {
       const body = await readJson(req);
-      const protocolConfig = normalizeCustomProtocolConfig(body.protocolConfig ?? body);
+      const lang = normalizeLocale(body.lang ?? req.headers['x-couch-lang']);
+      const protocolConfig = normalizeCustomProtocolConfig(body.protocolConfig ?? body, { lang });
       sendJson(res, 200, { protocolConfig });
       return;
     }
@@ -305,6 +316,7 @@ export async function createAppServer(options = {}) {
 
     if (pathname === '/api/test-provider' && method === 'POST') {
       const body = await readJson(req);
+      const lang = normalizeLocale(req.headers['x-couch-lang']);
       let safe;
       try {
         safe = normalizeProviderConfig(body.provider);
@@ -317,14 +329,14 @@ export async function createAppServer(options = {}) {
       }
       const provider = { ...safe, apiKey: String(body.provider?.apiKey ?? '') };
       try {
-        const result = await testProvider(provider, deps);
+        const result = await testProvider(provider, deps, lang);
         sendJson(res, 200, { ok: true, ...result });
       } catch (error) {
         if (error instanceof ProviderError) {
           sendJson(res, 502, {
             error: {
               code: 'UPSTREAM_ERROR',
-              message: `连接测试失败：${error.message}`,
+              message: lang === 'en' ? `Connection test failed: ${error.message}` : `连接测试失败：${error.message}`,
               retryable: Boolean(error.retryable),
               role: 'test',
             },
@@ -454,6 +466,7 @@ export async function createAppServer(options = {}) {
       sendJson(res, 400, { error: { code: 'BAD_REQUEST', message: '无效的请求地址。' } });
       return;
     }
+    res.locale = normalizeLocale(req.headers['x-couch-lang']);
     try {
       if (!isAllowedHost(req, allowedHostnames)) {
         sendJson(res, 403, {

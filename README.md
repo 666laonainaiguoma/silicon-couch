@@ -8,6 +8,8 @@
 
 选一位「诊断师」模型，再选一位「来访者」——另一个模型的 API，或者一个真人。六个开放问题、一份 GAD-7（可加做 PHQ-9）、一份由诊断师写下的非临床观察报告。
 
+**English interface:** 点右上角的 `中文 / EN`，或直接打开 <http://127.0.0.1:4317/en>。英文界面使用英文默认提示词、GAD-7 / PHQ-9 原版英文条目、英文评分摘要和导出；旧会话默认仍是中文。详见 [README.en.md](README.en.md)。
+
 ![硅基躺椅首页](docs/screenshots/home.png)
 
 > [!WARNING]
@@ -27,7 +29,7 @@
 
 ## Windows 桌面版（安装向导）
 
-不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.4.0-Setup.exe`，双击进入安装向导：
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.5.0-Setup.exe`，双击进入安装向导：
 
 1. 安装向导语言跟随系统（内置简体中文 / English）；
 2. 选择「仅为我安装」或「为所有用户安装」；
@@ -72,7 +74,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，57 项测试
+npm test                  # Node 内置测试运行器，64 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 
