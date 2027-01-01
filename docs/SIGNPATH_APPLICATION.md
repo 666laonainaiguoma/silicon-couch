@@ -1,0 +1,121 @@
+# SignPath Foundation application — prepared draft
+
+Status: **prepared, not submitted**. Do not click submit until the personal fields are filled in
+and the pre-submit checklist below is complete.
+
+Application page: <https://signpath.org/apply> · Terms: <https://signpath.org/terms.html>
+
+> **Read first — reputation.** SignPath Foundation says it needs “a certain verifiable
+> reputation” and may reject young projects. As of 2027-01-01, the repository has **1 star,
+> 0 forks and 0 public issues** and is only about two weeks old. The project is otherwise a
+> clean fit (MIT, public, actively released v0.2.0–v0.5.0, real Windows installer, privacy-first).
+> Submitting now is allowed but may be rejected for low reputation. A sensible sequence is to
+> collect more downloads/stars/feedback first, then apply; if rejected, reply with the usage
+> evidence and ask for a re-review.
+
+## Copy-paste form answers
+
+The form is filled in at <https://signpath.org/apply>. Field names below follow the form as
+seen in late 2026; if a field has changed, choose the closest option.
+
+| Field | Draft answer |
+| --- | --- |
+| Project name | `Silicon Couch` |
+| Repository URL | `https://github.com/666laonainaiguoma/silicon-couch` |
+| Project homepage / download page | `https://github.com/666laonainaiguoma/silicon-couch/releases/latest` |
+| Tagline | `A provider-agnostic, non-clinical psychometric interview bench for AI agents and carbon-based lifeforms.` |
+| Category | `AI evaluation / research tool` (or the closest available option) |
+| Build system | `GitHub Actions` |
+| License | `MIT` |
+| Maintainer type | `Individual` (if asked) |
+| Company / organisation | leave blank (individual project) |
+| Wikipedia URL | leave blank |
+| Download URL | `https://github.com/666laonainaiguoma/silicon-couch/releases/latest` |
+| Privacy policy URL | `https://github.com/666laonainaiguoma/silicon-couch/blob/main/docs/PRIVACY.md` |
+| Code signing policy URL | `https://github.com/666laonainaiguoma/silicon-couch/blob/main/docs/CODE_SIGNING_POLICY.md` |
+| First name / last name | **[YOUR LEGAL FIRST NAME] / [YOUR LEGAL LAST NAME]** |
+| Email | **[YOUR EMAIL]** |
+| How did you hear about SignPath Foundation? | `Web search / open-source Windows signing guides` |
+
+### Project description
+
+> Silicon Couch is an MIT-licensed, local-first, non-clinical psychometric interview bench for
+> testing AI models (and humans) “on the couch”. An interviewer model conducts either a fixed
+> six-question PsAIch-inspired interview or a goal-directed autonomous interview; GAD-7 and an
+> optional PHQ-9 are then administered on fixed items with deterministic scoring, and the
+> interviewer writes a non-clinical observation report. The app ships as a zero-dependency
+> Node 22+ web app and a Windows Electron desktop app with a bilingual 中文 / English UI.
+> Records stay on the local computer; there is no telemetry or project-operated backend.
+
+### Reputation / usage
+
+> Public GitHub repository since 2026-12-20 with five tagged releases (v0.2.0–v0.5.0),
+> a Windows NSIS installer, 64 automated tests, GitHub Actions CI on Node 22/24/26 and a
+> reproducible build. Current public metrics: **[add current star/fork/download counts and any
+> feedback, posts or coverage]**. This is a small, early project; we are applying in order to
+> sign future Windows releases and would be glad to provide more usage evidence if needed.
+
+> Replace the bracketed parts with real, current numbers before sending. Do not claim users,
+> downloads or coverage that do not exist. If there is little evidence yet, it is better to wait.
+
+### Required agreement
+
+- [ ] Agree to the SignPath Foundation Code of Conduct / terms
+- [ ] Confirm the project is your own work and that you own the repository
+- [ ] Confirm there is no commercial dual-licensing or proprietary component
+- [ ] Confirm the code signing policy and privacy policy links are live (they are in this repo)
+- [ ] Confirm MFA is enabled for GitHub and will be enabled for SignPath
+
+## Pre-submit checklist
+
+- [ ] Replace `[YOUR LEGAL FIRST NAME]`, `[YOUR LEGAL LAST NAME]` and `[YOUR EMAIL]` above. Use
+      the name you can verify; do not put a nickname in the name fields.
+- [ ] Put a real current reputation line in the “Reputation / usage” block. At the moment the
+      public repo is tiny (1 star, 0 forks, 0 issues at 2027-01-01). SignPath explicitly warns
+      that unknown projects may not be accepted; wait for downloads/feedback if possible.
+- [ ] Confirm the README has a visible **Code signing policy** link and the
+      [privacy policy](PRIVACY.md) and [code signing policy](CODE_SIGNING_POLICY.md) pages load.
+- [ ] Turn on 2FA for GitHub. Prepare the SignPath account using the same verified email.
+- [ ] Read <https://signpath.org/terms.html> and agree to the certificate/revocation constraints.
+- [ ] Make sure the latest release download page is public and matches the homepage URL above
+      (`/releases/latest`).
+- [ ] After submitting, keep the confirmation in the repository issue tracker. If SignPath
+      rejects for reputation, reply with download/stars/feedback evidence and ask for reconsideration.
+
+## After SignPath approves
+
+1. In SignPath, create/confirm:
+   - project slug `silicon-couch` (or set `SIGNPATH_PROJECT_SLUG`)
+   - signing policy slug `release-signing` (or set `SIGNPATH_SIGNING_POLICY_SLUG`)
+   - artifact configuration `app-exe`, pasted from [`.signpath/app-exe.xml`](../.signpath/app-exe.xml)
+   - artifact configuration `installer`, pasted from [`.signpath/installer.xml`](../.signpath/installer.xml)
+   - trusted build system **GitHub.com** and the SignPath GitHub App installed for this repository.
+2. Create the repository secret **`SIGNPATH_API_TOKEN`** (a SignPath API token for a user with
+   submitter permission in the chosen project/policy).
+3. Create the repository variable **`SIGNPATH_ORGANIZATION_ID`**. Optional overrides:
+   `SIGNPATH_PROJECT_SLUG` (default `silicon-couch`), `SIGNPATH_SIGNING_POLICY_SLUG`
+   (default `release-signing`), `SIGNPATH_APP_CONFIG_SLUG` (default `app-exe`),
+   `SIGNPATH_INSTALLER_CONFIG_SLUG` (default `installer`).
+4. Run **Actions → “Sign Windows installer with SignPath” → Run workflow** on an existing tag
+   that matches `package.json` (for example `v0.5.0`). It builds, signs the app exe, builds the
+   installer from the signed app, signs the installer, verifies both Authenticode signatures,
+   writes `release/SHA256SUMS.txt`, and uploads a `silicon-couch-<version>-signed` artifact.
+   Tick **attach_to_release** if you want it to upload the signed installer and checksum to the
+   GitHub Release (it will create a draft release if none exists).
+5. Confirm on a Windows machine:
+
+   ```powershell
+   Get-AuthenticodeSignature .\Silicon-Couch-<version>-Setup.exe |
+     Format-List Status, SignerCertificate, TimeStamperCertificate
+   ```
+
+   `Status` must be `Valid`; the signer should be SignPath Foundation. Then (optionally) uncomment
+   the `push: tags: ['v*']` trigger at the top of the workflow for future releases.
+
+## Reference
+
+- [SignPath Foundation terms](https://signpath.org/terms.html)
+- [SignPath GitHub trusted build system](https://docs.signpath.io/trusted-build-systems/github)
+- [SignPath artifact configuration syntax](https://docs.signpath.io/artifact-configuration/syntax)
+- [SignPath metadata restrictions example](https://docs.signpath.io/artifact-configuration/examples#metadata-restrictions)
+- [SignPath application form](https://signpath.org/apply)

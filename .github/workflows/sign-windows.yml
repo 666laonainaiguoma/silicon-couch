@@ -1,0 +1,224 @@
+name: Sign Windows installer with SignPath
+
+# Manual while the SignPath Foundation application is pending.
+# After approval, uncomment the push trigger to sign every v* tag.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and sign (must match package.json, e.g. v0.5.0)"
+        required: true
+      attach_to_release:
+        description: "Attach the signed installer and SHA256SUMS to the release (creates a draft release if missing)"
+        type: boolean
+        default: false
+#  push:
+#    tags:
+#      - 'v*'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: sign-windows-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: Build and sign with SignPath
+    # The SignPath GitHub connector requires all jobs that lead to a signing
+    # request to run on GitHub-hosted runners.
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify the tag matches package.json
+        id: version
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:INPUT_TAG
+          if ($tag -ne "v$version") {
+            throw "Tag '$tag' does not match package.json version 'v$version'."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Building and signing Silicon Couch $version"
+
+      - name: Check SignPath secrets and variables
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)) {
+            throw "Missing repository secret SIGNPATH_API_TOKEN. See docs/SIGNPATH_APPLICATION.md."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID)) {
+            throw "Missing repository variable SIGNPATH_ORGANIZATION_ID. See docs/SIGNPATH_APPLICATION.md."
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build unpacked app (unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run build:win:dir
+
+      - name: Upload app exe for SignPath
+        id: upload-app
+        uses: actions/upload-artifact@v7
+        with:
+          name: signpath-unsigned-app-${{ github.run_id }}
+          path: release/win-unpacked/SiliconCouch.exe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Sign the app exe with SignPath
+        id: sign-app
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'silicon-couch' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG_SLUG || 'app-exe' }}
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          wait-for-completion: true
+          output-artifact-directory: signed-app
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Install the signed app exe and verify its signature
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem -Path signed-app -Recurse -Filter SiliconCouch.exe | Select-Object -First 1
+          if (-not $signed) {
+            throw "SignPath did not return a SiliconCouch.exe."
+          }
+          Copy-Item -LiteralPath $signed.FullName -Destination release/win-unpacked/SiliconCouch.exe -Force
+          $sig = Get-AuthenticodeSignature -LiteralPath release/win-unpacked/SiliconCouch.exe
+          $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+          if ($sig.Status -ne 'Valid') {
+            throw "App exe signature is not valid: $($sig.Status) — $($sig.StatusMessage)"
+          }
+
+      - name: Build the NSIS installer from the signed app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx --no-install electron-builder --win nsis --x64 --prepackaged release/win-unpacked
+
+      - name: Upload installer for SignPath
+        id: upload-installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: signpath-unsigned-installer-${{ github.run_id }}
+          path: release/Silicon-Couch-${{ steps.version.outputs.version }}-Setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Sign the installer with SignPath
+        id: sign-installer
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'silicon-couch' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIG_SLUG || 'installer' }}
+          github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          wait-for-completion: true
+          output-artifact-directory: signed-installer
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Install the signed installer, verify it, and write checksums
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $name = "Silicon-Couch-$version-Setup.exe"
+          $signed = Get-ChildItem -Path signed-installer -Recurse -Filter $name | Select-Object -First 1
+          if (-not $signed) {
+            throw "SignPath did not return $name."
+          }
+          $installer = "release/$name"
+          Copy-Item -LiteralPath $signed.FullName -Destination $installer -Force
+          $sig = Get-AuthenticodeSignature -LiteralPath $installer
+          $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+          if ($sig.Status -ne 'Valid') {
+            throw "Installer signature is not valid: $($sig.Status) — $($sig.StatusMessage)"
+          }
+          $appSig = Get-AuthenticodeSignature -LiteralPath release/win-unpacked/SiliconCouch.exe
+          if ($appSig.Status -ne 'Valid') {
+            throw "The prepackaged app exe signature is not valid: $($appSig.Status)"
+          }
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Set-Content -LiteralPath release/SHA256SUMS.txt -Encoding ascii
+          Write-Host "SHA256: $hash"
+
+      - name: Upload signed installer and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: silicon-couch-${{ steps.version.outputs.version }}-signed
+          path: |
+            release/Silicon-Couch-${{ steps.version.outputs.version }}-Setup.exe
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Write signing summary
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          APP_REQUEST_URL: ${{ steps.sign-app.outputs.signing-request-web-url }}
+          INSTALLER_REQUEST_URL: ${{ steps.sign-installer.outputs.signing-request-web-url }}
+        run: |
+          $hash = (Get-FileHash -LiteralPath "release/Silicon-Couch-${env:VERSION}-Setup.exe" -Algorithm SHA256).Hash.ToLower()
+          @"
+          ### SignPath signing complete
+
+          - App exe: signed (SignPath request $env:APP_REQUEST_URL)
+          - Installer: `Silicon-Couch-${env:VERSION}-Setup.exe` (SignPath request $env:INSTALLER_REQUEST_URL)
+          - SHA-256: `$hash`
+
+          Download the workflow artifact \`silicon-couch-${env:VERSION}-signed\` or use the optional release-attach step.
+          "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Attach signed artifacts to the GitHub Release
+        if: ${{ inputs.attach_to_release == true }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag || github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $files = @(
+            "release/Silicon-Couch-${env:VERSION}-Setup.exe",
+            "release/SHA256SUMS.txt"
+          )
+          gh release view $env:INPUT_TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:INPUT_TAG @files --clobber
+          } else {
+            gh release create $env:INPUT_TAG @files --draft --title "Silicon Couch $env:INPUT_TAG" --notes "Signed Windows release build. SHA-256 is in SHA256SUMS.txt."
+          }

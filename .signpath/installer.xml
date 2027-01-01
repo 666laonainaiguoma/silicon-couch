@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <!-- The installer is built from the already-signed app folder, then uploaded
+       as a ZIP by actions/upload-artifact. -->
+  <zip-file>
+    <pe-file
+      path="Silicon-Couch-${version}-Setup.exe"
+      product-name="Silicon Couch"
+      product-version="${version}"
+      file-version="${version}"
+      company-name="Silicon Couch contributors"
+    >
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

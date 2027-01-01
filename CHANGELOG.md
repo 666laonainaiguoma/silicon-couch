@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — SignPath Foundation signing preparation (2027-01-01)
+
+### Added
+
+- [SignPath Foundation application draft](docs/SIGNPATH_APPLICATION.md), field-by-field form answers, a pre-submit checklist, and post-approval setup steps. **Not submitted yet; no signature is active.**
+- [Code signing policy](docs/CODE_SIGNING_POLICY.md) and [privacy policy](docs/PRIVACY.md), linked from both READMEs as required by the SignPath Foundation terms.
+- Two metadata-restricted SignPath artifact configurations: [`.signpath/app-exe.xml`](.signpath/app-exe.xml) and [`.signpath/installer.xml`](.signpath/installer.xml). They enforce ProductName, ProductVersion and FileVersion for `SiliconCouch.exe` and the NSIS installer.
+- Manual GitHub Actions workflow [`.github/workflows/sign-windows.yml`](.github/workflows/sign-windows.yml): builds and tests on a GitHub-hosted Windows runner, signs the app executable first, packs it into the installer with `electron-builder --prepackaged`, signs the installer second, verifies both Authenticode signatures, writes `SHA256SUMS.txt`, uploads the signed artifact, and can optionally attach it to a release. It stays off until a tag is manually dispatched; after SignPath approval, uncomment the `v*` tag trigger.
+
 ## 0.5.0 — 2026-12-31
 
 ### Added

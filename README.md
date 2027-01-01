@@ -44,6 +44,10 @@
 > [!NOTE]
 > 目前的 Windows 安装包是 **x64、未签名**的本地构建。Windows SmartScreen 可能显示「未知发布者」；如果你不放心，可以直接从源码审查并运行，或用 `npm ci` + `npm run build:win` 自己构建。安装/卸载细节、源码构建与数据路径见 [docs/DESKTOP.md](docs/DESKTOP.md)。
 
+## Code signing policy
+
+我们正在准备 [SignPath Foundation](https://signpath.org/) 的免费开源代码签名申请：见 [完整 code signing policy](docs/CODE_SIGNING_POLICY.md)、[申请草稿与接入步骤](docs/SIGNPATH_APPLICATION.md) 和 [隐私政策](docs/PRIVACY.md)。通过审核并完成签名之前，当前的 Windows 安装包仍然是未签名构建。
+
 ## 它能做什么
 
 - **诊断师可以是 AI，也可以是你自己。** OpenAI、DeepSeek、OpenRouter、Anthropic、Google Gemini，或任何 OpenAI Chat Completions 兼容端点（Ollama、LM Studio、vLLM、自建网关……）；模型名与 Base URL 都可改。也可以切到「专家模式」，由你亲自提问、收尾并写报告。

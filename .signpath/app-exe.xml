@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <!-- Uploaded as a ZIP by actions/upload-artifact. electron-builder writes the
+       app ProductVersion as <package version>.0 while FileVersion is the plain
+       package version, so the two fields intentionally use different forms. -->
+  <zip-file>
+    <pe-file
+      path="SiliconCouch.exe"
+      product-name="Silicon Couch"
+      product-version="${version}.0"
+      file-version="${version}"
+      company-name="Silicon Couch contributors"
+    >
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

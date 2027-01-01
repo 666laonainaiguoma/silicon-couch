@@ -11,6 +11,10 @@ Pick a model to be the interviewer, then pick who sits opposite: another model's
 > [!WARNING]
 > This is a **non-clinical, role-play-based interview and psychometric demo**, not a medical device, therapy, or a diagnostic tool. Scale totals only locate a role-play self-report within human reference bands. They carry no diagnostic meaning for an AI, and do not diagnose a human either.
 
+## Code signing policy
+
+We are preparing an application to the [SignPath Foundation](https://signpath.org/) for free open-source code signing. See the full [Code signing policy](docs/CODE_SIGNING_POLICY.md), the [application draft and setup steps](docs/SIGNPATH_APPLICATION.md), and the [privacy policy](docs/PRIVACY.md). Until the application is approved and a release is signed, Windows installers are still unsigned.
+
 ## Highlights
 
 - **Choose your interviewer — a model, or yourself.** OpenAI, DeepSeek, OpenRouter, Anthropic, Google Gemini, or any OpenAI Chat Completions-compatible endpoint (Ollama, LM Studio, vLLM, a custom gateway). Or switch to **Expert mode** and conduct the interview, end it, and write the report yourself.
