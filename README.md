@@ -46,7 +46,7 @@
 
 ## Code signing policy
 
-我们已向 [SignPath Foundation](https://signpath.org/) 提交免费开源代码签名申请（2027-01-01），目前正在审核中：见 [完整 code signing policy](docs/CODE_SIGNING_POLICY.md)、[申请记录与接入步骤](docs/SIGNPATH_APPLICATION.md) 和 [隐私政策](docs/PRIVACY.md)。通过审核并完成签名之前，当前的 Windows 安装包仍然是未签名构建。
+我们于 2027-01-01 向 [SignPath Foundation](https://signpath.org/) 提交了免费开源代码签名申请，**未获通过**：项目当时的公开可见度与声誉信号不足，积累认可与声誉后可以重新申请。目前没有生效的签名，所有 Windows 安装包（包括 v0.8.0）仍是**未签名**构建。见 [完整 code signing policy](docs/CODE_SIGNING_POLICY.md)、[申请记录与后续接入步骤](docs/SIGNPATH_APPLICATION.md) 和 [隐私政策](docs/PRIVACY.md)。
 
 ## 它能做什么
 

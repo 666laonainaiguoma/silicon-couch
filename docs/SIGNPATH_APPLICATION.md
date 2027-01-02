@@ -1,10 +1,12 @@
-# SignPath Foundation application — submitted record
+# SignPath Foundation application — rejected record (2027-01-01)
 
-Status: **submitted to SignPath Foundation on 2027-01-01; pending review.** The application has
-not been approved and no signature is active. The maintainer submitted the form at
+Status: **submitted to SignPath Foundation on 2027-01-01 and rejected.** The feedback was that
+the project's public visibility and reputation signals were insufficient; SignPath's guidance is
+that the project can re-apply after building more recognition and reputation. The application
+was not approved and **no signature is active**. The maintainer submitted the form at
 <https://signpath.org/apply>; the legal name, email, final reputation wording and agreement ticks
 were entered on the form and are intentionally not reproduced in this repository. The prepared
-answers below are kept as a record.
+answers, checklist and setup steps below are kept as a record for a future re-application.
 
 Application page: <https://signpath.org/apply> · Terms: <https://signpath.org/terms.html>
 
@@ -12,9 +14,10 @@ Application page: <https://signpath.org/apply> · Terms: <https://signpath.org/t
 > may reject young projects. At preparation time (2027-01-01), the repository had **1 star,
 > 0 forks and 0 public issues** and was only about two weeks old. The project is otherwise a
 > clean fit (MIT, public, actively released v0.2.0–v0.5.0, real Windows installer, privacy-first).
-> The application was submitted anyway; it may be rejected for low reputation. If SignPath
-> replies with a rejection or asks for more evidence, answer with real download/star/feedback
-> evidence and ask for a re-review. Do not invent metrics.
+> The application was submitted on 2027-01-01 and **was rejected** for insufficient visibility /
+> reputation signals. The project can re-apply after accumulating public recognition and
+> reputation. When re-applying, answer with real download/star/feedback evidence only. Do not
+> invent metrics.
 
 ## Prepared form answers (record)
 
@@ -71,11 +74,11 @@ seen in late 2026; if a field has changed, choose the closest option.
 - [ ] Confirm the code signing policy and privacy policy links are live (they are in this repo)
 - [ ] Confirm MFA is enabled for GitHub and will be enabled for SignPath
 
-## Submission checklist (kept as a record)
+## Submission checklist (kept as a record for a future re-application)
 
-The form was submitted on 2027-01-01. Legal name/email, the final reputation wording and the
-agreement ticks were supplied on the form and are not stored here. Keep this checklist for a
-future re-application or follow-up:
+The form was submitted on 2027-01-01 and rejected for insufficient visibility / reputation
+signals. Legal name/email, the final reputation wording and the agreement ticks were supplied on
+the form and are not stored here. Keep this checklist for a future re-application:
 
 - [ ] Use the legal name and email you can verify (entered on the submitted form; not recorded here).
 - [ ] Use a real, current reputation line. At preparation time the public repo was tiny
@@ -87,10 +90,13 @@ future re-application or follow-up:
 - [ ] Read <https://signpath.org/terms.html> and agree to the certificate/revocation constraints.
 - [ ] Make sure the latest release download page is public and matches the homepage URL above
       (`/releases/latest`).
-- [ ] After submitting, keep the confirmation in the repository issue tracker. If SignPath
-      rejects for reputation, reply with download/stars/feedback evidence and ask for reconsideration.
+- [ ] Before re-applying, gather real evidence of visibility and reputation (downloads, stars,
+      forks, issues, external mentions or feedback). SignPath's rejection cited insufficient
+      visibility / reputation signals; re-apply only once there is real, current evidence.
+- [ ] After a future submission, keep the confirmation in the repository issue tracker and
+      answer any follow-up with real evidence only.
 
-## After SignPath approves
+## If a future application is approved
 
 1. In SignPath, create/confirm:
    - project slug `silicon-couch` (or set `SIGNPATH_PROJECT_SLUG`)

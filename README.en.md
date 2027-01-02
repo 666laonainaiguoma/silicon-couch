@@ -13,7 +13,7 @@ Pick a model to be the interviewer, then pick who sits opposite: another model's
 
 ## Code signing policy
 
-We submitted an application to the [SignPath Foundation](https://signpath.org/) for free open-source code signing on 2027-01-01; it is pending review. See the full [Code signing policy](docs/CODE_SIGNING_POLICY.md), the [application record and setup steps](docs/SIGNPATH_APPLICATION.md), and the [privacy policy](docs/PRIVACY.md). Until the application is approved and a release is signed, Windows installers are still unsigned.
+We applied to the [SignPath Foundation](https://signpath.org/) for free open-source code signing on 2027-01-01; the application was **rejected** because the project's public visibility and reputation signals were considered insufficient. The project may re-apply after building more public recognition and reputation. No signature is active, and all Windows installers so far (including v0.8.0) are **unsigned**. See the full [Code signing policy](docs/CODE_SIGNING_POLICY.md), the [application record and future setup steps](docs/SIGNPATH_APPLICATION.md), and the [privacy policy](docs/PRIVACY.md).
 
 ## Highlights
 

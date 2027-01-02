@@ -17,6 +17,10 @@
 - `README`, `README.en`, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/SHARE_CARD.md](docs/SHARE_CARD.md) and [docs/PRIVACY.md](docs/PRIVACY.md) document the keyed catalogs, coverage gate and cross-language behavior.
 - Version **0.8.0**. The v0.8.0 installer is **unsigned**; signing status is tracked in [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
 
+### SignPath Foundation application — rejected (correction, 2027-01-01)
+
+- **Status corrected.** The [SignPath Foundation](https://signpath.org/) application submitted on **2027-01-01** was **rejected**: the project's public visibility and reputation signals were considered insufficient. The project may re-apply after accumulating recognition and reputation. No signature is active; all releases so far, including v0.8.0, are **unsigned**. This corrects earlier docs and release notes that described the application as pending review. Release notes for v0.6.0 and v0.7.0 on GitHub were updated to the same effect. See [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md) and the [application record](docs/SIGNPATH_APPLICATION.md).
+
 ### Known boundary
 
 - The static HTML shells (`index.html` / `index.en.html`: home navigation, intake form, dialogs) are still maintained as two static files rather than keys in the language packs. The coverage gate guards them (no Chinese in the English shell, identical element ids), but keying them would need server-side templating or a build step and is left as follow-up work. See [docs/I18N.md](docs/I18N.md).
@@ -32,7 +36,7 @@
 
 ### Changed
 
-- Version **0.7.0**. The v0.7.0 installer remains **unsigned**: the SignPath Foundation application was submitted on 2027-01-01 and is still pending review.
+- Version **0.7.0**. The v0.7.0 installer remains **unsigned**: the SignPath Foundation application submitted on 2027-01-01 was rejected for insufficient visibility / reputation signals and can be re-applied for after building recognition. (Corrected on 2027-01-02; see the 0.8.0 entry.)
 
 ## 0.6.0 — 2027-01-02
 
@@ -51,11 +55,11 @@
 
 - **English mobile header overflow.** The site navigation now wraps below the brand on narrow screens instead of forcing a 506px page on a 390px viewport; the English report page fits without horizontal scrolling.
 
-### SignPath Foundation signing preparation (2027-01-01)
+### SignPath Foundation signing preparation (2027-01-01; rejected)
 
-The SignPath Foundation application was **submitted on 2027-01-01 and is pending review**. No signature is active; the v0.6.0 installer is still unsigned. The manual signing workflow stays manual until approval.
+The SignPath Foundation application was **submitted on 2027-01-01 and rejected** for insufficient visibility / reputation signals; the project may re-apply after building recognition and reputation. No signature is active; the v0.6.0 installer is unsigned. The manual signing workflow stays manual and unused until a future application is approved.
 
-- [SignPath Foundation application record](docs/SIGNPATH_APPLICATION.md) with the prepared form answers, checklist and post-approval setup steps.
+- [SignPath Foundation application record](docs/SIGNPATH_APPLICATION.md) with the prepared form answers, checklist and setup steps for a future approved application.
 - [Code signing policy](docs/CODE_SIGNING_POLICY.md) and [privacy policy](docs/PRIVACY.md), linked from both READMEs as required by the SignPath Foundation terms.
 - Two metadata-restricted SignPath artifact configurations: [`.signpath/app-exe.xml`](.signpath/app-exe.xml) and [`.signpath/installer.xml`](.signpath/installer.xml). They enforce ProductName, ProductVersion and FileVersion for `SiliconCouch.exe` and the NSIS installer.
 - Manual GitHub Actions workflow [`.github/workflows/sign-windows.yml`](.github/workflows/sign-windows.yml): builds and tests on a GitHub-hosted Windows runner, signs the app executable first, packs it into the installer with `electron-builder --prepackaged`, signs the installer second, verifies both Authenticode signatures, writes `SHA256SUMS.txt`, uploads the signed artifact, and can optionally attach it to a release. It waits for a manual dispatch and for SignPath secrets/variables; after approval, uncomment the `v*` tag trigger.

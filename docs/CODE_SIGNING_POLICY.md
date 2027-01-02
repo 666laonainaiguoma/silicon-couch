@@ -2,15 +2,21 @@
 
 ## Status
 
-Silicon Couch submitted an application to the [SignPath Foundation](https://signpath.org/)
-open-source code signing programme on **2027-01-01**. The application is **pending review and
-has not been approved yet**. Until SignPath accepts the project and signs a release, Windows
-installers are **unsigned** and may show “Unknown publisher” in SmartScreen.
+Silicon Couch applied to the [SignPath Foundation](https://signpath.org/) open-source code
+signing programme on **2027-01-01**. The application was **rejected**: the project's public
+visibility and reputation signals were considered insufficient. SignPath's guidance is that a
+project may re-apply after building more public recognition and reputation.
 
-Once approved, free code signing will be provided by [SignPath.io](https://about.signpath.io),
-certificate by [SignPath Foundation](https://signpath.org). The certificate would be issued to
-SignPath Foundation; SignPath Foundation would therefore be the publisher shown for signed
-releases. Binaries are signed only through the repository's GitHub Actions workflow.
+**No signature is active.** All Windows installers released so far — including v0.8.0 — are
+**unsigned** and may show “Unknown publisher” in SmartScreen. The project keeps the SignPath
+workflow and artifact configurations in place so that a future, successful application can use
+them.
+
+If a future application is accepted, free code signing will be provided by
+[SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). The certificate would be issued to SignPath
+Foundation; SignPath Foundation would therefore be the publisher shown for signed releases.
+Binaries would be signed only through the repository's GitHub Actions workflow.
 
 ## What gets signed
 
@@ -18,10 +24,10 @@ releases. Binaries are signed only through the repository's GitHub Actions workf
 - `Silicon-Couch-<version>-Setup.exe` — the NSIS Windows installer, built from the already-signed
   application folder.
 
-No other binary is submitted for signing. Upstream Electron and other bundled OSS components
-remain as distributed by their respective projects. Every signing request is reviewed by an
-Approver before it is submitted to SignPath, and only release tags whose name matches
-`package.json` version are accepted by the workflow.
+No other binary would be submitted for signing. Upstream Electron and other bundled OSS
+components remain as distributed by their respective projects. Every signing request would be
+reviewed by an Approver before it is submitted to SignPath, and only release tags whose name
+matches `package.json` version are accepted by the workflow.
 
 The two artefact configurations live in [`.signpath/app-exe.xml`](../.signpath/app-exe.xml) and
 [`.signpath/installer.xml`](../.signpath/installer.xml). They restrict the PE product metadata
@@ -61,11 +67,13 @@ installing or operating it. Model providers process requests under their own pri
 
 ## Current release behaviour
 
-Releases before SignPath approval are unsigned. You can always compare the SHA-256 in
-[`SHA256SUMS.txt`](../release/SHA256SUMS.txt) with the downloaded installer; the build is open
-source and can be reproduced with `npm ci` and `npm run build:win`.
+All releases to date — v0.6.0, v0.7.0 and v0.8.0 — were built and published **without** a
+SignPath signature. You can always compare the SHA-256 in the
+[`SHA256SUMS.txt`](https://github.com/666laonainaiguoma/silicon-couch/releases/latest/download/SHA256SUMS.txt)
+release asset with the downloaded installer; the build is open source and can be reproduced with
+`npm ci` and `npm run build:win`.
 
-After approval and a signed release, verify a download in PowerShell:
+After a future approval and a signed release, verify a download in PowerShell:
 
 ```powershell
 Get-AuthenticodeSignature .\Silicon-Couch-<version>-Setup.exe |
