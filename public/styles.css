@@ -4747,3 +4747,170 @@ code {
     display: none !important;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   v0.7 · Lightweight update notice
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.update-banner {
+  border-bottom: 1px solid var(--ink);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+.update-banner-inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  width: min(100%, 1400px);
+  margin: 0 auto;
+  padding: 9px var(--page-gutter);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.update-banner-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(212, 85, 43, 0.16);
+}
+
+.update-banner-text {
+  font-weight: 600;
+}
+
+.update-banner-text strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.update-banner-link {
+  color: var(--accent-deep);
+  font-weight: 700;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.update-banner-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.update-banner-close:hover {
+  background: var(--ink);
+  color: var(--paper-soft);
+}
+
+.footer-center {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.footer-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 12px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.footer-update-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.footer-update-button:hover:not(:disabled) {
+  color: var(--accent-deep);
+}
+
+.footer-update-button:disabled,
+.footer-update-toggle:has(input:disabled) {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.footer-update-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.footer-update-toggle input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.footer-update-status {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.01em;
+}
+
+.footer-update-status:empty {
+  display: none;
+}
+
+.footer-update-status.is-available,
+.footer-update-status.is-error {
+  color: var(--accent-deep);
+}
+
+.footer-update-status.is-ok {
+  color: var(--moss);
+}
+
+@media (max-width: 700px) {
+  .footer-center {
+    align-items: flex-start;
+  }
+
+  .footer-update {
+    justify-content: flex-start;
+  }
+
+  .update-banner-inner {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 11.5px;
+  }
+}
+
+@media print {
+  .update-banner {
+    display: none !important;
+  }
+}

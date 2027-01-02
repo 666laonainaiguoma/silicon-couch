@@ -12,6 +12,8 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 const SESSION_CONFIG_KEY = 'silicon-couch.config.v1';
 const LOCAL_CONFIG_KEY = 'silicon-couch.config.v1';
 const CUSTOM_PROTOCOL_KEY = 'silicon-couch.custom-protocol.v1';
+const UPDATE_PREF_KEY = 'silicon-couch.update.v1';
+const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const PROVIDER_ROLES = ['examiner', 'subjectAi'];
 const ROLE_PANEL = { examiner: '#provider-examiner', subjectAi: '#provider-subject' };
 const FREQUENCY_OPTIONS = [
@@ -41,6 +43,7 @@ const state = {
   expertReportDraft: null,
   expertReportDraftSession: null,
   share: null,
+  update: null,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2552,6 +2555,186 @@ function disableCustomProtocol() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Lightweight update notice (GitHub Releases; never downloads or installs)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function loadUpdatePref() {
+  const fallback = {
+    auto: true,
+    lastCheckedAt: 0,
+    latest: null,
+    hasUpdate: false,
+    releaseUrl: null,
+    dismissed: null,
+  };
+  try {
+    const raw = JSON.parse(localStorage.getItem(UPDATE_PREF_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        auto: raw.auto !== false,
+        lastCheckedAt: Number(raw.lastCheckedAt) || 0,
+        latest: typeof raw.latest === 'string' ? raw.latest : null,
+        hasUpdate: raw.hasUpdate === true,
+        releaseUrl: typeof raw.releaseUrl === 'string' ? raw.releaseUrl : null,
+        dismissed: typeof raw.dismissed === 'string' ? raw.dismissed : null,
+      };
+    }
+  } catch {
+    /* storage disabled: default to one automatic check for this page load only */
+  }
+  return fallback;
+}
+
+function saveUpdatePref() {
+  if (!state.update) return;
+  try {
+    localStorage.setItem(
+      UPDATE_PREF_KEY,
+      JSON.stringify({
+        auto: state.update.auto,
+        lastCheckedAt: state.update.lastCheckedAt,
+        latest: state.update.latest,
+        hasUpdate: state.update.hasUpdate,
+        releaseUrl: state.update.releaseUrl,
+        dismissed: state.update.dismissed,
+      }),
+    );
+  } catch {
+    /* storage disabled: the preference lasts for this page load only */
+  }
+}
+
+function updateChecksEnabled() {
+  return state.meta?.updateCheckEnabled !== false;
+}
+
+function safeReleaseUrl(value) {
+  try {
+    const url = new URL(String(value ?? ''));
+    return url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function setUpdateStatus(message, tone = '') {
+  const el = $('#update-status');
+  if (!el) return;
+  el.textContent = message || '';
+  el.className = `footer-update-status${tone ? ` is-${tone}` : ''}`;
+}
+
+function setUpdateBusy(busy) {
+  const button = $('#check-update-button');
+  const toggle = $('#auto-update-check');
+  if (button) button.disabled = busy;
+  if (toggle) toggle.disabled = busy;
+}
+
+function showUpdateBanner(data) {
+  const banner = $('#update-banner');
+  if (!banner || !data?.latest) return;
+  const versionEl = $('#update-banner-version');
+  if (versionEl) versionEl.textContent = `v${String(data.latest).replace(/^v/i, '')}`;
+  const link = $('#update-banner-link');
+  if (link) {
+    const releaseUrl = safeReleaseUrl(data.releaseUrl);
+    if (releaseUrl) {
+      link.href = releaseUrl;
+      link.hidden = false;
+    } else {
+      link.hidden = true;
+    }
+  }
+  banner.hidden = false;
+}
+
+function hideUpdateBanner() {
+  const banner = $('#update-banner');
+  if (banner) banner.hidden = true;
+}
+
+function dismissUpdateBanner() {
+  hideUpdateBanner();
+  if (state.update?.latest) {
+    state.update.dismissed = state.update.latest;
+    saveUpdatePref();
+  }
+}
+
+async function checkUpdates({ auto = false } = {}) {
+  if (!state.update || state.update.checking || !updateChecksEnabled()) return;
+  state.update.checking = true;
+  setUpdateBusy(true);
+  if (!auto) setUpdateStatus(T('正在检查更新…'));
+  try {
+    const data = await api(`/api/update-check${auto ? '' : '?force=1'}`);
+    if (data?.enabled === false) {
+      if (!auto) setUpdateStatus(T('此部署未开启更新检查。'));
+      return;
+    }
+    const latest = typeof data?.latest === 'string' ? data.latest : null;
+    const hasUpdate = Boolean(data?.hasUpdate && latest);
+    state.update.lastCheckedAt = Date.now();
+    state.update.latest = latest;
+    state.update.hasUpdate = hasUpdate;
+    state.update.releaseUrl = typeof data?.releaseUrl === 'string' ? data.releaseUrl : null;
+    if (hasUpdate) {
+      if (!auto) state.update.dismissed = null;
+      if (state.update.dismissed !== latest) showUpdateBanner(state.update);
+      if (!auto) setUpdateStatus(`${T('发现新版本')} · v${latest.replace(/^v/i, '')}`, 'available');
+    } else {
+      hideUpdateBanner();
+      if (!auto) {
+        const current = String(data?.current ?? state.meta?.version ?? '').replace(/^v/i, '');
+        setUpdateStatus(`${T('已是最新版本')}${current ? ` · v${current}` : ''}`, 'ok');
+      }
+    }
+    saveUpdatePref();
+  } catch {
+    if (!auto) setUpdateStatus(T('检查更新失败，请稍后再试。'), 'error');
+  } finally {
+    state.update.checking = false;
+    setUpdateBusy(false);
+  }
+}
+
+function handleAutoUpdateToggle(checked) {
+  if (!state.update) return;
+  state.update.auto = Boolean(checked);
+  saveUpdatePref();
+  if (state.update.auto) {
+    void checkUpdates();
+  } else {
+    hideUpdateBanner();
+    setUpdateStatus(T('已关闭启动时自动检查。'));
+  }
+}
+
+function initUpdateUI() {
+  state.update = loadUpdatePref();
+  state.update.checking = false;
+  const controls = $('#footer-update');
+  if (!updateChecksEnabled()) {
+    if (controls) controls.hidden = true;
+    hideUpdateBanner();
+    return;
+  }
+  if (controls) controls.hidden = false;
+  const toggle = $('#auto-update-check');
+  if (toggle) toggle.checked = state.update.auto;
+  if (!state.update.auto) {
+    hideUpdateBanner();
+    return;
+  }
+  if (state.update.hasUpdate && state.update.latest && state.update.dismissed !== state.update.latest) {
+    showUpdateBanner(state.update);
+  }
+  const last = state.update.lastCheckedAt;
+  if (!last || Date.now() - last >= UPDATE_INTERVAL_MS) void checkUpdates({ auto: true });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Events
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -2624,6 +2807,10 @@ function bindEvents() {
       void copyShareImage();
     } else if (action === 'copy-share-caption') {
       void copyShareCaption();
+    } else if (action === 'check-updates') {
+      void checkUpdates();
+    } else if (action === 'dismiss-update') {
+      dismissUpdateBanner();
     } else if (action === 'delete-session') {
       void deleteSession(actionEl.dataset.id);
     } else if (action === 'open-customize') {
@@ -2668,6 +2855,10 @@ function bindEvents() {
   });
 
   document.addEventListener('change', (event) => {
+    if (event.target.id === 'auto-update-check') {
+      handleAutoUpdateToggle(event.target.checked);
+      return;
+    }
     if (!state.config) return;
     const target = event.target;
     if (target.id === 'customize-import-file') {
@@ -2766,6 +2957,7 @@ async function boot() {
     githubLink.hidden = false;
   }
 
+  initUpdateUI();
   await handleRoute();
   document.body.classList.add('is-ready');
 }

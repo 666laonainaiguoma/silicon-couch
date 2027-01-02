@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 — 2027-01-02
+
+### Added
+
+- **Lightweight update notice.** The footer has **检查更新 / Check for updates** and a **启动时自动检查 / Check on launch** checkbox (on by default). On launch at most once per 24 hours — and whenever the button is pressed — the client asks `/api/update-check`; if a newer release exists, a slim top banner shows `vX.Y.Z` and a **查看更新 / View release** link. Dismissing hides that version; a later release or a manual check can show it again. It never downloads, installs or restarts anything, and there are no OS notifications. See [docs/UPDATES.md](docs/UPDATES.md).
+- **Server update checker.** New [src/updates.mjs](src/updates.mjs): derives the GitHub Releases latest feed from `COUCH_REPO_URL` / the package repository (override with `COUCH_UPDATE_FEED`, disable with `COUCH_UPDATE_CHECK=off`), compares plain numeric versions, enforces a 6 s timeout, validates tags and requires an `https://` release link, and caches successful results for 10 minutes with in-flight deduplication. `/api/update-check` supports `?force=1`; `/api/meta` exposes `updateCheckEnabled`; upstream errors return a retryable 502 `UPDATE_CHECK_FAILED` without leaking feed details. `GET /api/update-check` is documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Privacy-honest client state.** Automatic checks are throttled to once per 24 hours, fail silently and can be turned off in the footer; manual checks still work when automatic checks are off. Manual results appear inline (“发现新版本 / 已是最新版本 / 检查更新失败”), the banner is dismissible, and only `auto / lastCheckedAt / latest / hasUpdate / releaseUrl / dismissed` are stored in `localStorage['silicon-couch.update.v1']`. Disabling the feature on the server hides the footer controls and sends no request.
+- **Docs and tests.** New [docs/UPDATES.md](docs/UPDATES.md); README / README.en and the privacy policy now disclose the GitHub Releases request and its off switch; architecture and test counts updated. 12 new tests (87 total) cover version parsing/comparison, feed and environment resolution, request headers and absence of credentials, newer/equal/older releases, bad HTTP/tag/unsafe link, timeout, cache / force refresh / concurrent dedupe / failure not cached, the HTTP route end to end, retryable 502 mapping, and the disabled deployment. Browser QA covered zh/en banners, footer controls, throttling, dismissal, manual success/failure, opt-out and mobile layout.
+
+### Changed
+
+- Version **0.7.0**. The v0.7.0 installer remains **unsigned**: the SignPath Foundation application was submitted on 2027-01-01 and is still pending review.
+
 ## 0.6.0 — 2027-01-02
 
 ### Added

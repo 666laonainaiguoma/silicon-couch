@@ -25,6 +25,7 @@ We submitted an application to the [SignPath Foundation](https://signpath.org/) 
 - **Two relational frames.** Warm alliance vs. neutral boundary, inspired by the original *When AI Takes the Couch* study.
 - **Deterministic scoring.** GAD‑7 (7 items; optional PHQ‑9, 9 items), per-item answers, reference bands, missing-answer handling, a support note when scores warrant care.
 - **One-click share card.** Turn a finished report into a 1080×1350 image with the model name, GAD-7 role-play score, a verbatim quote you can swap, and a repository QR code — Chinese or English to match the session. Download the PNG, copy the image, or copy a ready caption. Everything is rendered locally.
+- **Lightweight update notice.** The footer can check GitHub Releases for a newer version; by default it also checks on launch (at most once a day) and shows a slim top banner with a Release link. It never downloads or installs anything. Turn automatic checks off in the footer; no session content, API key or usage analytics are sent. Details: [docs/UPDATES.md](docs/UPDATES.md) (Chinese).
 - **Local-first and zero-runtime-dependency.** Web version: Node 22+ only, no `npm install`; no build step. Windows users can also download the desktop installer. API keys never touch the server-side session files.
 - **Offline replay.** Try the whole flow with no API key: a recorded 2026-12-20 DeepSeek‑V4.1‑Flash warm-alliance session (GAD‑7 = 13/21).
 
@@ -66,7 +67,7 @@ See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the protocol and references, [docs/
 
 ## Privacy & limits
 
-API keys stay in the browser (in memory / `sessionStorage`; `localStorage` only if you tick «remember»), are sent per request to the chosen provider, and are never written to `data/sessions/`. Transcripts and reports are plaintext local JSON; delete them from the UI or by removing `data/sessions/*.json`. No telemetry, no third-party scripts, no fonts fetched from a CDN.
+API keys stay in the browser (in memory / `sessionStorage`; `localStorage` only if you tick «remember»), are sent per request to the chosen provider, and are never written to `data/sessions/`. Transcripts and reports are plaintext local JSON; delete them from the UI or by removing `data/sessions/*.json`. No telemetry, no third-party scripts, no fonts fetched from a CDN. By default the app also asks GitHub Releases for the latest public version on launch (at most once a day) and when you press **Check for updates**; that request carries no session content, API key or analytics and can be switched off in the footer (self-hosters can set `COUCH_UPDATE_CHECK=off`). See [docs/UPDATES.md](docs/UPDATES.md) (Chinese).
 
 This is not a validated instrument or a replication of the source paper. Models may refuse the client role, misunderstand items, or respond differently across providers and versions. Do not use it for diagnosis, screening, hiring, or any high-impact decision. Human participants must understand the non-clinical, role-play format and can stop at any time. If you are in crisis, contact local emergency services or a trusted person.
 

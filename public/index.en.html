@@ -43,6 +43,15 @@
       </nav>
     </header>
 
+    <div class="update-banner" id="update-banner" role="status" aria-live="polite" hidden>
+      <div class="update-banner-inner">
+        <span class="update-banner-dot" aria-hidden="true"></span>
+        <span class="update-banner-text">Version <strong id="update-banner-version"></strong> is available</span>
+        <a class="update-banner-link" id="update-banner-link" href="#" target="_blank" rel="noopener noreferrer">View release →</a>
+        <button class="update-banner-close" id="update-banner-close" type="button" data-action="dismiss-update" aria-label="Dismiss update notice">×</button>
+      </div>
+    </div>
+
     <main id="main">
       <!-- ─────────────────────────────── HOME ─────────────────────────────── -->
       <section id="view-home" class="view" data-view="home">
@@ -425,10 +434,19 @@
         <span class="footer-mark">Silicon Couch</span>
         <span class="footer-en">SILICON COUCH</span>
       </div>
-      <p class="footer-copy">
-        Open source · <span id="footer-license">MIT</span> · Built for non-clinical simulated interviews and curiosity<br />
-        Inspired by <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer">PsAIch / arXiv:2512.04124</a>
-      </p>
+      <div class="footer-center">
+        <p class="footer-copy">
+          Open source · <span id="footer-license">MIT</span> · Built for non-clinical simulated interviews and curiosity<br />
+          Inspired by <a href="https://arxiv.org/abs/2512.04124" target="_blank" rel="noopener noreferrer">PsAIch / arXiv:2512.04124</a>
+        </p>
+        <div class="footer-update" id="footer-update" hidden>
+          <button class="footer-update-button" type="button" id="check-update-button" data-action="check-updates">Check for updates</button>
+          <label class="footer-update-toggle" title="Ask GitHub Releases for the latest version on launch. No session content or API key is sent.">
+            <input type="checkbox" id="auto-update-check" /> Check on launch
+          </label>
+          <span class="footer-update-status" id="update-status" role="status" aria-live="polite"></span>
+        </div>
+      </div>
       <a class="footer-top" href="#/" data-action="back-to-top">Back to the couch ↑</a>
     </footer>
 

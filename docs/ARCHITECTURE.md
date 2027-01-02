@@ -171,7 +171,8 @@ createSession（goal，examiner.kind=ai）
 | 方法与路径 | 说明 |
 | --- | --- |
 | `GET /api/health` | `{ok:true,name,version,time}` |
-| `GET /api/meta` | 协议元信息（公开问题主题、量表参考带等）、provider 预设、`repositoryUrl` |
+| `GET /api/meta` | 协议元信息（公开问题主题、量表参考带等）、provider 预设、`repositoryUrl`、`updateCheckEnabled` |
+| `GET /api/update-check` | 轻量更新检查：返回 `{enabled,current,latest,hasUpdate,releaseUrl,releaseName,publishedAt}`；`?force=1` 绕过 10 分钟缓存；上游失败 502 `UPDATE_CHECK_FAILED`；部署关闭时 `{enabled:false,current}`。详见 [UPDATES.md](UPDATES.md) |
 | `GET /api/protocol-defaults` | 内置的可编辑协议（6 个开放问题、默认占位符提示词），用于编辑器预填 |
 | `POST /api/protocol-normalize` | body `{protocolConfig}`；校验并规范化自定义协议，返回 `{protocolConfig}`，但不落盘 |
 | `GET /api/sessions` | 最近会话的 **summary**（不含逐字稿；含量表总分与参考带） |
@@ -351,6 +352,8 @@ request  = { system?: string, messages: Array<{role:'user'|'assistant', content:
 
 报告页的分享卡由 [`public/share-card.mjs`](../public/share-card.mjs)（无 DOM 的数据层：选句、GAD-7 解释、配文、二维码矩阵）与 [`public/share-card-render.mjs`](../public/share-card-render.mjs)（Canvas 2D 绘制，1080×1350）组成，弹窗结构在 `public/index.html` / `public/index.en.html`，样式在 `styles.css`。二维码用 vendored 的 MIT `qrcode-generator` 2.0.4 在本地生成，编码 `meta.repositoryUrl`；不请求在线二维码服务。分享卡不写会话、不自动上传，PNG 由浏览器 `canvas.toBlob` 导出。详见 [SHARE_CARD.md](SHARE_CARD.md)。
 
+轻量更新提示在页脚（`#footer-update`）与顶部提示条（`#update-banner`）：客户端在 `localStorage['silicon-couch.update.v1']` 保存 `auto / lastCheckedAt / latest / hasUpdate / releaseUrl / dismissed`，自动检查成功后 24 小时内不重复请求；手动检查带 `force=1`；后端 `src/updates.mjs` 负责 GitHub Releases feed、版本比较、超时、HTTPS 链接校验与 10 分钟缓存。提示条只链接到 Release，不下载或安装。详见 [UPDATES.md](UPDATES.md)。
+
 ## 桌面壳（Windows 安装包）
 
 `desktop/main.mjs` 用 Electron 做窗口壳：启动时调 `createAppServer({ dataDir })` 在 `127.0.0.1:0` 监听，再把随机端口加载进 `BrowserWindow`。`nodeIntegration: false`、`contextIsolation: true`、`sandbox: true`、无 preload；外链交给系统浏览器；单实例锁。打包配置在 `electron-builder.yml`（NSIS、x64、可选安装目录、桌面与开始菜单快捷方式、安装向导侧栏），应用图标/安装器视觉在 `build/`。数据默认在 `%APPDATA%\Silicon Couch\data\sessions\`。完整说明见 [DESKTOP.md](DESKTOP.md)。
@@ -364,4 +367,4 @@ npm test                   # node --test，无需安装依赖
 node scripts/demo.mjs      # 由离线回放生成 examples/sample-report.md
 ```
 
-测试覆盖（当前 75 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；目标驱动访谈的 goal 校验、多轮自主提问、轮数上限后转入固定量表、至少一轮后的提前收束、人类来访者、自定义决策提示词、报告提示词／导出与 HTTP 创建；英文 locale 的元数据／原版量表／提示词／口语化 N/A 与英文数字解析／英文报告导出／`/en` 页面和英文会话创建；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除；分享卡的句子切分、逐字选句、中英文卡模型、GAD-7 不完整/缺失、人类来访者、演示标签、文件名与二维码矩阵（11 项）。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。
+测试覆盖（当前 87 项）：`parseScaleScore` / `assessScaleAnswer` 的各种输入与“不适用”分类；GAD‑7 / PHQ‑9 边界、缺失、不适用与未作答的分离计分；两种明确不适用与尚未解析重试只记一次消息；目标驱动访谈的 goal 校验、多轮自主提问、轮数上限后转入固定量表、至少一轮后的提前收束、人类来访者、自定义决策提示词、报告提示词／导出与 HTTP 创建；英文 locale 的元数据／原版量表／提示词／口语化 N/A 与英文数字解析／英文报告导出／`/en` 页面和英文会话创建；三种 adapter 的 URL/header/body/解析；错误处理和 Key 脱敏；推理型模型空正文/`finish_reason: length` 的连接测试与自动加倍预算；自定义协议的规范化/占位符/快照与 prompt 实际发送；人类专家×人类来访者、人类专家×AI 来访者以及完整 HTTP 环回；会话验证；Host/Origin 校验；demo 全流程；人类 / AI 完整 HTTP 环回；会话文件不包含密钥；导出与删除；分享卡的句子切分、逐字选句、中英文卡模型、GAD-7 不完整/缺失、人类来访者、演示标签、文件名与二维码矩阵（11 项）；更新检查的版本比较、feed 推导、环境开关、请求头/无凭据、正常与异常上游、超时、缓存/强制刷新/并发去重、HTTP 端到端与禁用部署（12 项）。测试只用本机临时目录（`.test-tmp/`）和本地 HTTP mock server，不访问外网。

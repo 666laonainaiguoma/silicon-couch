@@ -26,6 +26,7 @@ jobs:
           node --check public/share-card.mjs
           node --check public/share-card-render.mjs
           node --check public/i18n.js
+          node --check src/updates.mjs
           node --check desktop/main.mjs
       - name: Run tests (no dependencies to install)
         run: npm test

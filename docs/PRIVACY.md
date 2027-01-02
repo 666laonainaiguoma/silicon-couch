@@ -25,20 +25,34 @@ fonts. This policy describes what the app does with data on the computer where i
   where it is under your control. The QR code encodes this repository's public URL (or the
   `COUCH_REPO_URL` configured by the operator) and is generated locally; no online QR service or
   URL shortener is contacted.
+- **Update preferences.** The footer's update notice stores `auto`, `lastCheckedAt`, `latest`,
+  `hasUpdate`, `releaseUrl` and `dismissed` under `localStorage['silicon-couch.update.v1']`. These
+  fields are not written into session JSON or exported reports.
 
 ## Network requests
 
-Silicon Couch makes network requests only to the model-provider endpoints configured by the
-operator (for example OpenAI, DeepSeek, OpenRouter, Anthropic, Google Gemini, Ollama or a custom
-endpoint). A connectivity test also contacts only the selected provider. There are no
-project-operated analytics, update, crash-reporting or advertising endpoints. The desktop app's
-local server listens on `127.0.0.1` only and does not accept remote connections by default.
-Model providers process the prompts, transcript excerpts and credentials sent to them under
-their own privacy policies.
+Silicon Couch makes network requests to:
 
-Except for the provider requests the operator explicitly initiates, this program does not
-transfer information to other networked systems unless specifically requested by the user or the
-person installing or operating it.
+- **Model-provider endpoints configured by the operator** (for example OpenAI, DeepSeek,
+  OpenRouter, Anthropic, Google Gemini, Ollama or a custom endpoint). A connectivity test also
+  contacts only the selected provider. Model providers process the prompts, transcript excerpts
+  and credentials sent to them under their own privacy policies.
+- **GitHub Releases for the lightweight update notice.** The default feed is
+  `https://api.github.com/repos/666laonainaiguoma/silicon-couch/releases/latest` (or the
+  `COUCH_UPDATE_FEED` configured by the operator). With the default setting this happens on
+  launch at most once per 24 hours, and whenever the operator presses **Check for updates**.
+  The request is a single HTTPS GET with `Accept`, `User-Agent: silicon-couch/<version>` and
+  `X-GitHub-Api-Version` headers. It contains no transcript, session ID, GAD-7 score, API key or
+  usage analytics; GitHub sees the requester's IP address and User-Agent. Automatic checks can be
+  switched off in the footer. Operators can disable update checking entirely with
+  `COUCH_UPDATE_CHECK=off`; see [UPDATES.md](UPDATES.md).
+
+There are no project-operated analytics, crash-reporting or advertising endpoints. The desktop
+app's local server listens on `127.0.0.1` only and does not accept remote connections by default.
+
+Except for provider requests and the update check described above (which can be disabled), this
+program does not transfer information to other networked systems unless specifically requested by
+the user or the person installing or operating it.
 
 ## Storage, retention and deletion
 

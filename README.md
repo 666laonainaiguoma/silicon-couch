@@ -29,7 +29,7 @@
 
 ## Windows 桌面版（安装向导）
 
-不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.6.0-Setup.exe`，双击进入安装向导：
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.7.0-Setup.exe`，双击进入安装向导：
 
 1. 安装向导语言跟随系统（内置简体中文 / English）；
 2. 选择「仅为我安装」或「为所有用户安装」；
@@ -58,6 +58,7 @@
 - **两种关系框架。** 「温暖联盟」有共情与接纳；「中立边界」限时、克制。灵感来自原论文的 warm / neutral 对照。
 - **不只是聊完就算。** 量表逐题施测、确定性计分；诊断师读完整份逐字稿后写出观察报告。报告可导出 Markdown / JSON，也可打印成 PDF。
 - **一键分享卡。** 报告页能把这场访谈排成一张 1080×1350 的图：模型名、GAD-7 角色自评、一句可轮换的逐字原话和仓库二维码；中文会话出中文卡，英文会话出英文卡。可下载 PNG、复制图片，或复制一段现成配文。卡片与二维码都在本机生成。
+- **轻量更新提示。** 页脚有「检查更新」；默认启动时（每天最多一次）也会查 GitHub Releases，有新版本就在顶部显示提示并链接到 Release，不自动下载。可在页脚关闭自动检查；只请求公开的版本信息，不发送会话内容、API Key 或使用统计。见 [docs/UPDATES.md](docs/UPDATES.md)。
 - **运行时零依赖、本地优先。** 网页版只要 Node 22+，没有 `npm install` 这一步；Windows 用户可以下载桌面安装包。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
 - **不用 API Key 也能玩。** 内置一场离线回放演示（2026-12-20 的 DeepSeek-V4.1-Flash 温暖联盟会话），完整走通访谈 → 量表 → 报告。
 
@@ -85,7 +86,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，75 项测试
+npm test                  # Node 内置测试运行器，87 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 
@@ -209,6 +210,7 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 - **API Key 不落盘。** 密钥只存在浏览器内存 / 当前标签页的 `sessionStorage`；只有勾选「在此浏览器记住配置」才会写入 `localStorage`。服务端在每次调用时从请求体里取 Key 并转发给上游，不写入会话文件，不打印日志，不出现在导出的报告里。
 - **会话记录存在本地。** 默认在 `data/sessions/<id>.json`，明文保存完整逐字稿、分数和报告；这是你电脑上的文件，可以随时在界面里删除，也可手动删除。
 - **没有遥测。** 不加载第三方脚本、字体或分析；所有 CSS/JS/插画都在本仓库里。
+- **更新检查会联系 GitHub。** 默认启动时（距上次成功检查超过 24 小时才会）和点「检查更新」时，向 GitHub Releases 查询公开的最新版本；请求只有一个 HTTPS GET 与 User-Agent，不包含会话内容、分数或 API Key，也没有下载/点击统计。可在页脚取消「启动时自动检查」；自托管可用 `COUCH_UPDATE_CHECK=off` 完全关闭。详见 [docs/UPDATES.md](docs/UPDATES.md)。
 - **本地工具，不是多人服务。** 没有账号系统、权限控制或限流；如果要部署成公开服务，请自己加认证、限流、数据清理和 HTTPS。
 - 默认只信任 loopback 的 `Host` 头，并拒绝带跨站 `Origin` / `Sec-Fetch-Site` 的写请求——这能挡住恶意网页的 DNS rebinding 与跨站 POST。自定义 Base URL 依然是一个出站请求原语（SSRF 面）；不要把这个 API 开放给不可信用户。
 - **人类来访者。** 请确保对方知道这是非临床模拟访谈并已同意；不要把它当成筛查、诊断或治疗。量表会问到情绪、睡眠与自伤念头（PHQ-9 第 9 题），不适时可随时停止。

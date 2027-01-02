@@ -185,7 +185,13 @@ export const EN_STRINGS = {
   "分享卡图片已复制。": "Share card image copied.",
   "复制图片失败，请改为下载 PNG。": "Could not copy the image. Please download the PNG instead.",
   "分享配文已复制。": "Share caption copied.",
-  "复制配文失败。": "Could not copy the caption."
+  "复制配文失败。": "Could not copy the caption.",
+  "正在检查更新…": "Checking for updates…",
+  "发现新版本": "New version available",
+  "已是最新版本": "You are up to date",
+  "检查更新失败，请稍后再试。": "Could not check for updates. Please try again later.",
+  "已关闭启动时自动检查。": "Automatic update checks on launch are off.",
+  "此部署未开启更新检查。": "Update checks are disabled on this deployment."
 };
 
 export const EN_TEMPLATES = {

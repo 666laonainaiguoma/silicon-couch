@@ -26,6 +26,7 @@ import {
 } from './protocols.mjs';
 import { renderReportMarkdown, reportFilename } from './report.mjs';
 import { AppError } from './errors.mjs';
+import { createUpdateChecker, resolveUpdateFeed } from './updates.mjs';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
@@ -238,6 +239,22 @@ export async function createAppServer(options = {}) {
   const dataDir = options.dataDir || process.env.COUCH_DATA_DIR || path.join(ROOT, 'data');
   const store = options.store || new Store(dataDir);
   await store.init();
+  const updateFeedUrl =
+    options.updateFeedUrl === undefined
+      ? resolveUpdateFeed({ env: process.env, repoUrl: PACKAGE_REPOSITORY_URL })
+      : options.updateFeedUrl
+        ? String(options.updateFeedUrl)
+        : null;
+  const updateChecker = updateFeedUrl
+    ? createUpdateChecker({
+        currentVersion: pkg.version,
+        feedUrl: updateFeedUrl,
+        fetchImpl: options.updateFetchImpl,
+        timeoutMs: options.updateTimeoutMs,
+        ttlMs: options.updateCacheTtlMs,
+        now: options.updateNow,
+      })
+    : null;
   const allowedHostnames = buildAllowedHostnames(options);
   const deps = {};
   if (options.fetchImpl) deps.fetchImpl = options.fetchImpl;
@@ -265,6 +282,21 @@ export async function createAppServer(options = {}) {
       return;
     }
 
+    if (pathname === '/api/update-check' && method === 'GET') {
+      if (!updateChecker) {
+        sendJson(res, 200, { enabled: false, current: pkg.version });
+        return;
+      }
+      const force = /^(1|true|yes)$/i.test(String(url.searchParams.get('force') ?? ''));
+      try {
+        const result = await updateChecker.check({ force });
+        sendJson(res, 200, { enabled: true, ...result });
+      } catch {
+        throw new AppError('UPDATE_CHECK_FAILED', '检查更新失败，请稍后再试。', 502, { retryable: true });
+      }
+      return;
+    }
+
     if (pathname === '/api/meta' && method === 'GET') {
       const lang = normalizeLocale(url.searchParams.get('lang'));
       sendJson(res, 200, {
@@ -274,6 +306,7 @@ export async function createAppServer(options = {}) {
         protocol: getProtocolInfo(lang),
         providerPresets: getProviderPresets(lang),
         repositoryUrl: process.env.COUCH_REPO_URL || PACKAGE_REPOSITORY_URL,
+        updateCheckEnabled: Boolean(updateChecker),
         limits: { maxTurns: 30 },
       });
       return;
