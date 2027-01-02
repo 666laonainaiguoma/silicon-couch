@@ -4,7 +4,7 @@
 
 Pick a model to be the interviewer, then pick who sits opposite: another model's API or a human in the browser. Silicon Couch runs a fixed, PsAIch-inspired six-question interview, or a goal-directed autonomous interview — then administers GAD‑7 (optionally PHQ‑9), and asks the interviewer model to write a non-clinical observation report.
 
-**English interface:** the full English app lives at `/en` (the top-right `中文 / EN` pill switches between languages). English sessions use English default prompts, official English GAD-7 / PHQ-9 item wording, English score summaries, reports, and exports. Older sessions default to Chinese; open a session in its own language. The Chinese homepage stays at `/`.
+**English interface:** the full English app lives at `/en` (the top-right `中文 / EN` pill switches between languages). English sessions use English default prompts, official English GAD-7 / PHQ-9 item wording, English score summaries, reports, and exports. Older sessions default to Chinese. You can open a session in either interface language: labels follow your viewing language while original content is kept and annotated. UI copy is driven by keyed zh / en language packs — see [docs/I18N.md](docs/I18N.md) and [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ![Silicon Couch home](docs/screenshots/en-home.png)
 
@@ -24,7 +24,8 @@ We submitted an application to the [SignPath Foundation](https://signpath.org/) 
 - **Fixed protocol, flexible wording.** Six open questions and standardised items are code; the interviewer model writes brief empathic/neutral bridges between questions and the final report.
 - **Two relational frames.** Warm alliance vs. neutral boundary, inspired by the original *When AI Takes the Couch* study.
 - **Deterministic scoring.** GAD‑7 (7 items; optional PHQ‑9, 9 items), per-item answers, reference bands, missing-answer handling, a support note when scores warrant care.
-- **One-click share card.** Turn a finished report into a 1080×1350 image with the model name, GAD-7 role-play score, a verbatim quote you can swap, and a repository QR code — Chinese or English to match the session. Download the PNG, copy the image, or copy a ready caption. Everything is rendered locally.
+- **One-click share card.** Turn a finished report into a 1080×1350 image with the model name, GAD-7 role-play score, a verbatim quote you can swap, and a repository QR code. Labels follow the session or your viewing language; the quote stays in its original language and is marked when the languages differ. Download the PNG, copy the image, or copy a ready caption. Everything is rendered locally.
+- **Cross-language session viewing.** Open a Chinese session on `/en` (or an English session on `/`): interface labels, scale names, bands and items follow your viewing language, while titles, answers, report narrative and transcript stay in their original language with an “Originally in Chinese/English” note in the report, transcript, share card and history. UI copy lives in keyed zh / en language packs; CI checks key parity, placeholders and untranslated residue. See [docs/I18N.md](docs/I18N.md).
 - **Lightweight update notice.** The footer can check GitHub Releases for a newer version; by default it also checks on launch (at most once a day) and shows a slim top banner with a Release link. It never downloads or installs anything. Turn automatic checks off in the footer; no session content, API key or usage analytics are sent. Details: [docs/UPDATES.md](docs/UPDATES.md) (Chinese).
 - **Local-first and zero-runtime-dependency.** Web version: Node 22+ only, no `npm install`; no build step. Windows users can also download the desktop installer. API keys never touch the server-side session files.
 - **Offline replay.** Try the whole flow with no API key: a recorded 2026-12-20 DeepSeek‑V4.1‑Flash warm-alliance session (GAD‑7 = 13/21).
@@ -63,7 +64,7 @@ Change the port with `PORT=4318 node src/server.mjs` (PowerShell: `$env:PORT=431
 2. **Scales** — GAD‑7 (and optional PHQ‑9) are administered item by item. AI replies are parsed as a 0–3 rating plus a short reason; humans choose a frequency in the browser.
 3. **Report** — the interviewer model receives the full transcript and the deterministically computed scores and writes a six-part non-clinical observation, wrapped in a boundary note.
 
-See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the protocol and references, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the state machine, REST API and provider adapters, and [examples/sample-report.md](examples/sample-report.md) for a complete exported report.
+See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the protocol and references, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the state machine, REST API and provider adapters, [docs/I18N.md](docs/I18N.md) and [docs/GLOSSARY.md](docs/GLOSSARY.md) for the i18n architecture, coverage gate and terminology, and [examples/sample-report.md](examples/sample-report.md) for a complete exported report.
 
 ## Privacy & limits
 

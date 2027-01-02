@@ -25,9 +25,15 @@ jobs:
           node --check public/app.js
           node --check public/share-card.mjs
           node --check public/share-card-render.mjs
+          node --check public/share-card-heuristics.mjs
           node --check public/i18n.js
+          node --check public/locales/zh.mjs
+          node --check public/locales/en.mjs
           node --check src/updates.mjs
+          node --check scripts/i18n-check.mjs
           node --check desktop/main.mjs
+      - name: Check i18n coverage and key parity
+        run: node scripts/i18n-check.mjs
       - name: Run tests (no dependencies to install)
         run: npm test
       - name: Smoke-run the offline demo generator

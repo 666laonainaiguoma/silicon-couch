@@ -8,7 +8,7 @@
 
 选一位「诊断师」模型，再选一位「来访者」——另一个模型的 API，或者一个真人。六个开放问题、一份 GAD-7（可加做 PHQ-9）、一份由诊断师写下的非临床观察报告。
 
-**English interface:** 点右上角的 `中文 / EN`，或直接打开 <http://127.0.0.1:4317/en>。英文界面使用英文默认提示词、GAD-7 / PHQ-9 原版英文条目、英文评分摘要和导出；旧会话默认仍是中文。详见 [README.en.md](README.en.md)。
+**English interface:** 点右上角的 `中文 / EN`，或直接打开 <http://127.0.0.1:4317/en>。英文界面使用英文默认提示词、GAD-7 / PHQ-9 原版英文条目、英文评分摘要和导出；旧会话默认仍是中文。界面文案由键值式 zh / en 语言包驱动，用另一种语言打开历史会话时标签随查看语言、内容保留原文并标注。详见 [README.en.md](README.en.md)、[docs/I18N.md](docs/I18N.md) 与 [docs/GLOSSARY.md](docs/GLOSSARY.md)。
 
 ![硅基躺椅首页](docs/screenshots/home.png)
 
@@ -29,7 +29,7 @@
 
 ## Windows 桌面版（安装向导）
 
-不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.7.0-Setup.exe`，双击进入安装向导：
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.8.0-Setup.exe`，双击进入安装向导：
 
 1. 安装向导语言跟随系统（内置简体中文 / English）；
 2. 选择「仅为我安装」或「为所有用户安装」；
@@ -57,7 +57,8 @@
 - **高级协议编辑器。** 最多 12 个开放问题、两种关系框架与两种来访者措辞、四类系统提示词（含目标驱动访谈的决策提示词）——都能在「自定义协议」里改，支持 JSON 导入导出，并随会话存档。量表条目与计分保持固定。
 - **两种关系框架。** 「温暖联盟」有共情与接纳；「中立边界」限时、克制。灵感来自原论文的 warm / neutral 对照。
 - **不只是聊完就算。** 量表逐题施测、确定性计分；诊断师读完整份逐字稿后写出观察报告。报告可导出 Markdown / JSON，也可打印成 PDF。
-- **一键分享卡。** 报告页能把这场访谈排成一张 1080×1350 的图：模型名、GAD-7 角色自评、一句可轮换的逐字原话和仓库二维码；中文会话出中文卡，英文会话出英文卡。可下载 PNG、复制图片，或复制一段现成配文。卡片与二维码都在本机生成。
+- **一键分享卡。** 报告页能把这场访谈排成一张 1080×1350 的图：模型名、GAD-7 角色自评、一句可轮换的逐字原话和仓库二维码。默认卡片语言跟随会话；用另一种界面语言查看时，框架标签随查看语言、原话保留原文并标注。可下载 PNG、复制图片，或复制一段现成配文。卡片与二维码都在本机生成。
+- **跨语言查看历史会话。** 中文会话可以在 `/en` 打开（英文会话也可以在 `/` 打开）：按钮、栏目、量表名、参考带与条目等框架标签按查看语言显示，会话标题、问答、报告正文与逐字稿保留原文；报告顶部、逐字稿、分享卡与历史列表都会标注「原文为中文 / 英文」。界面文案全部来自键值式 zh / en 语言包，CI 会拦截缺 key、占位符不一致、未翻译中文残留与术语违规。见 [docs/I18N.md](docs/I18N.md)。
 - **轻量更新提示。** 页脚有「检查更新」；默认启动时（每天最多一次）也会查 GitHub Releases，有新版本就在顶部显示提示并链接到 Release，不自动下载。可在页脚关闭自动检查；只请求公开的版本信息，不发送会话内容、API Key 或使用统计。见 [docs/UPDATES.md](docs/UPDATES.md)。
 - **运行时零依赖、本地优先。** 网页版只要 Node 22+，没有 `npm install` 这一步；Windows 用户可以下载桌面安装包。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
 - **不用 API Key 也能玩。** 内置一场离线回放演示（2026-12-20 的 DeepSeek-V4.1-Flash 温暖联盟会话），完整走通访谈 → 量表 → 报告。
@@ -86,7 +87,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，87 项测试
+npm test                  # Node 内置测试运行器，97 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 
@@ -142,7 +143,7 @@ $env:PORT=4318; node src/server.mjs     # Windows PowerShell
 - **固定不变的骨架**：GAD-7 / PHQ-9 的条目、计分规则、人类参考带、知情同意、Host / Origin 校验，以及报告外层的非临床边界。自定义提示词只代表你的设计，不代表本项目立场，也不能把演示变成医疗诊断。
 - 人类专家模式把自定义问题作为「参考问题」显示；四类自定义提示词只在 AI 诊断师时生效。
 
-实现与数据格式见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；模板的默认值与校验在 [src/protocols.mjs](src/protocols.mjs)。
+实现与数据格式见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；i18n 架构、覆盖率门禁与术语表见 [docs/I18N.md](docs/I18N.md) 和 [docs/GLOSSARY.md](docs/GLOSSARY.md)；模板的默认值与校验在 [src/protocols.mjs](src/protocols.mjs)。
 
 ## 三种来访者
 

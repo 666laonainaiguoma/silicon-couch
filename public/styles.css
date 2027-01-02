@@ -4914,3 +4914,39 @@ code {
     display: none !important;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   v0.8 · Cross-language viewing note
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.original-language-banner {
+  margin: 18px 48px 0;
+  padding: 11px 15px;
+  border: 1px solid rgba(212, 85, 43, 0.28);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(243, 223, 177, 0.42);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.original-language-banner.is-compact {
+  margin: 12px 0 0;
+}
+
+.history-original {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .original-language-banner {
+    margin: 14px 18px 0;
+    font-size: 12px;
+  }
+
+  .original-language-banner.is-compact {
+    margin: 10px 0 0;
+  }
+}

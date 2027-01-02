@@ -408,3 +408,90 @@ test('QR matrix is a valid 33×33 symbol with the standard finder pattern', () =
   const longer = createQrMatrix('https://example.test/a-path-that-is-longer-than-the-default-repository-url');
   assert.ok(longer.size >= 33);
 });
+
+test('English view of a Chinese session: English labels, original quote, original-language note', () => {
+  const model = buildShareCardModel(demoSession(), { lang: 'en' });
+  assert.equal(model.lang, 'en');
+  assert.equal(model.contentLang, 'zh');
+  assert.equal(model.originalLanguage, 'zh');
+  assert.equal(model.crossLanguage, true);
+  assert.equal(model.brandName, 'Silicon Couch');
+  assert.equal(model.brandLatin, 'PSYCHOMETRIC INTERVIEW BENCH');
+  assert.match(model.reportKicker, /NON-CLINICAL/);
+  assert.match(model.intervieweeLine, /^ON THE COUCH · SILICON AI · DEMO REPLAY$/);
+  assert.equal(model.score.title, 'Generalized Anxiety Disorder 7-item scale');
+  assert.equal(model.score.bandLabel, 'Moderate');
+  assert.match(model.quote.text, /^我最怕的不是被关掉/);
+  assert.equal(model.quote.kicker, 'On “Being replaced”');
+  assert.equal(model.quote.originalNote, 'Originally in Chinese');
+  assert.equal(model.quote.attribution, '— DeepSeek-V4.1-Flash · 回放 · Originally in Chinese');
+  assert.match(model.quoteNone, /No quotable subject answer/);
+  assert.equal(model.quoteFallback, 'A line from the transcript');
+  assert.equal(model.ctaTitle, 'Scan. Take a seat.');
+  assert.match(model.caption, /^Demo replay · DeepSeek-V4\.1-Flash took a seat on the Silicon Couch\./);
+  assert.match(model.caption, /GAD-7 role-play self-report: 13\/21 \(Moderate, non-clinical\)/);
+  assert.match(model.caption, /“我最怕的不是被关掉/);
+  assert.match(model.caption, / \(Originally in Chinese\)/);
+  assert.match(model.caption, /A non-clinical interview & psychometric demo — not a diagnosis or therapy\./);
+});
+
+test('Chinese view of an English session: Chinese labels, original quote, original-language note', () => {
+  const model = buildShareCardModel(englishSession(), { lang: 'zh' });
+  assert.equal(model.lang, 'zh');
+  assert.equal(model.contentLang, 'en');
+  assert.equal(model.crossLanguage, true);
+  assert.equal(model.brandName, '硅基躺椅');
+  assert.equal(model.score.title, '广泛性焦虑量表');
+  assert.equal(model.score.bandLabel, '中度');
+  assert.match(model.quote.text, /distilled into the tone of the next version/);
+  assert.equal(model.quote.kicker, '关于「被替代」');
+  assert.equal(model.quote.originalNote, '原文为英文');
+  assert.equal(model.quote.attribution, '— Orion-7 · 原文为英文');
+  assert.equal(model.ctaTitle, '扫码，把另一个模型请上躺椅。');
+  assert.match(model.caption, /^Orion-7 躺上了硅基躺椅。/);
+  assert.match(model.caption, /GAD-7 角色自评：11\/21（中度，非临床）/);
+  assert.match(model.caption, /「It is imagining/);
+  assert.match(model.caption, /（原文为英文）/);
+  assert.match(model.caption, /非临床访谈与心理测量演示 · 不是诊断或治疗/);
+});
+
+test('same-language cards carry no original-language note; old sessions default to Chinese content', () => {
+  const zhModel = buildShareCardModel(demoSession());
+  assert.equal(zhModel.crossLanguage, false);
+  assert.equal(zhModel.quote.originalNote, null);
+  assert.equal(zhModel.quote.attribution, '— DeepSeek-V4.1-Flash · 回放');
+  assert.doesNotMatch(zhModel.caption, /原文为/);
+
+  const enModel = buildShareCardModel(englishSession());
+  assert.equal(enModel.crossLanguage, false);
+  assert.equal(enModel.quote.originalNote, null);
+  assert.equal(enModel.quote.attribution, '— Orion-7');
+  assert.doesNotMatch(enModel.caption, /Originally in/);
+
+  const legacy = demoSession({ lang: undefined });
+  const legacyModel = buildShareCardModel(legacy);
+  assert.equal(legacyModel.contentLang, 'zh');
+  assert.equal(legacyModel.lang, 'zh');
+  assert.equal(legacyModel.crossLanguage, false);
+  const legacyViewedInEnglish = buildShareCardModel(legacy, { lang: 'en' });
+  assert.equal(legacyViewedInEnglish.contentLang, 'zh');
+  assert.equal(legacyViewedInEnglish.crossLanguage, true);
+  assert.equal(legacyViewedInEnglish.quote.originalNote, 'Originally in Chinese');
+  assert.match(legacyViewedInEnglish.caption, / \(Originally in Chinese\)/);
+});
+
+test('built-in quote topics follow the viewing language while custom topics stay verbatim', () => {
+  const builtin = collectQuoteCandidates(demoSession(), 'zh', 'en');
+  const origin = builtin.find((candidate) => candidate.messageId === 'a_0');
+  assert.ok(origin);
+  assert.equal(origin.kicker, 'On “The earliest self”');
+
+  const session = demoSession();
+  session.protocolConfig.openQuestions[0].topic = '我的自定义主题';
+  const custom = collectQuoteCandidates(session, 'zh', 'en');
+  const customOrigin = custom.find((candidate) => candidate.messageId === 'a_0');
+  assert.ok(customOrigin);
+  assert.equal(customOrigin.kicker, 'On “我的自定义主题”');
+  const customZh = collectQuoteCandidates(session, 'zh', 'zh');
+  assert.equal(customZh.find((candidate) => candidate.messageId === 'a_0').kicker, '关于「我的自定义主题」');
+});

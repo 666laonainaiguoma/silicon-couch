@@ -1,6 +1,6 @@
 /* global document, window, location, history, fetch, FormData, localStorage, sessionStorage */
 
-import { T } from './i18n.js';
+import { t } from './i18n.js';
 import { buildShareCardModel } from './share-card.mjs';
 import { renderShareCard } from './share-card-render.mjs';
 
@@ -17,10 +17,10 @@ const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const PROVIDER_ROLES = ['examiner', 'subjectAi'];
 const ROLE_PANEL = { examiner: '#provider-examiner', subjectAi: '#provider-subject' };
 const FREQUENCY_OPTIONS = [
-  { value: 0, label: T('完全不会') },
-  { value: 1, label: T('有几天') },
-  { value: 2, label: T('一半以上的天数') },
-  { value: 3, label: T('几乎每天') },
+  { value: 0, label: t("app.not") },
+  { value: 1, label: t("app.several-days") },
+  { value: 2, label: t("app.more-half-days") },
+  { value: 3, label: t("app.nearly-every-day") },
 ];
 
 const state = {
@@ -95,7 +95,7 @@ async function api(path, { method = 'GET', body } = {}) {
       cache: 'no-store',
     });
   } catch {
-    const error = new Error(T('连不上本机服务。请确认启动终端仍在运行。'));
+    const error = new Error(t("app.could-connect-local-service-make-sure"));
     error.code = 'NETWORK_ERROR';
     throw error;
   }
@@ -107,7 +107,7 @@ async function api(path, { method = 'GET', body } = {}) {
   }
   if (!response.ok) {
     const info = data?.error ?? {};
-    const error = new Error(info.message || T`请求失败（HTTP ${response.status}）`);
+    const error = new Error(info.message || t("app.tpl.request-failed-http", { p0: (response.status) }));
     error.code = info.code || 'REQUEST_FAILED';
     error.status = response.status;
     error.retryable = Boolean(info.retryable);
@@ -264,15 +264,16 @@ function protocolQuestionList(session = null) {
 
 function protocolLabel(session = null) {
   if (session) {
-    return session.protocolConfig?.name ?? state.meta?.protocol?.name ?? state.protocolDefaults?.name ?? T('PsAIch 风格访谈 · 轻量版');
+    if (hasCustomProtocol(session)) return session.protocolConfig.name;
+    return state.meta?.protocol?.name ?? state.protocolDefaults?.name ?? t("protocolLabel.psaich-style-interview-lite");
   }
   if (state.customProtocol?.name) return state.customProtocol.name;
-  return state.protocolDefaults?.name ?? state.meta?.protocol?.name ?? T('PsAIch 风格访谈 · 轻量版');
+  return state.protocolDefaults?.name ?? state.meta?.protocol?.name ?? t("protocolLabel.psaich-style-interview-lite-2");
 }
 
 function chineseQuestionCount(number) {
-  const table = [T('零'), T('一'), T('两'), T('三'), T('四'), T('五'), T('六'), T('七'), T('八'), T('九'), T('十'), T('十一'), T('十二')];
-  return T`${table[number] ?? number}个`;
+  const table = [t("home.count.zero"), t("home.count.one"), t("home.count.two"), t("home.count.three"), t("home.count.four"), t("home.count.five"), t("home.count.six"), t("home.count.seven"), t("home.count.eight"), t("home.count.nine"), t("home.count.ten"), t("home.count.eleven"), t("home.count.twelve")];
+  return t("home.count.tpl.text", { p0: (table[number] ?? number) });
 }
 
 function renderProtocolBanner() {
@@ -283,14 +284,14 @@ function renderProtocolBanner() {
   const badge = $('#protocol-badge');
   if (badge) badge.hidden = !custom;
   const edit = $('#protocol-edit-button');
-  if (edit) edit.textContent = custom ? T('编辑自定义协议 →') : T('自定义问题与提示词 →');
+  if (edit) edit.textContent = custom ? t("home.protocol.edit-custom-protocol") : t("home.protocol.custom-questions-prompts");
   const disable = $('#protocol-disable-button');
   if (disable) disable.hidden = !custom;
   const heroCount = $('#hero-question-count');
-  if (heroCount) heroCount.textContent = chineseQuestionCount(protocolQuestionList().length) + T('开放问题');
+  if (heroCount) heroCount.textContent = chineseQuestionCount(protocolQuestionList().length) + t("home.protocol.open-questions");
   const humanQuestionCount = $('#human-question-count');
   if (humanQuestionCount) {
-    humanQuestionCount.textContent = chineseQuestionCount(protocolQuestionList().length) + T('开放问题');
+    humanQuestionCount.textContent = chineseQuestionCount(protocolQuestionList().length) + t("home.protocol.open-questions-2");
   }
   document.body.classList.toggle('has-custom-protocol', custom);
 }
@@ -307,7 +308,7 @@ function updateExaminerPanels() {
   if (ai) ai.hidden = type !== 'ai';
   if (human) human.hidden = type !== 'human';
   const help = $('#examiner-step-help');
-  if (help) help.textContent = type === 'human' ? T('你提问，你收尾，你执笔') : T('负责回应，并写下观察');
+  if (help) help.textContent = type === 'human' ? t("updateExaminerPanels.you-ask-close-write") : t("updateExaminerPanels.responds-writes-observation");
   updateGoalPanel();
 }
 
@@ -321,7 +322,7 @@ function updateGoalPanel() {
   panel.hidden = !on;
   document.body.classList.toggle('goal-mode-on', on);
   if (help && aiSelected) {
-    help.textContent = on ? T('给目标，然后让 TA 自己问') : T('负责回应，并写下观察');
+    help.textContent = on ? t("updateGoalPanel.give-them-goal-let-them-ask") : t("updateGoalPanel.responds-writes-observation");
   }
 }
 
@@ -330,44 +331,11 @@ function providerField(role, field) {
 }
 
 function providerCardTemplate(role) {
-  const label = role === 'examiner' ? T('诊断师') : T('来访者');
+  const label = role === 'examiner' ? t("home.provider.interviewer") : t("home.provider.subject");
   const options = state.meta.providerPresets
     .map((preset) => `<option value="${esc(preset.id)}">${esc(preset.label)}</option>`)
     .join('');
-  return T`
-    <div class="provider-row">
-      <label class="field">
-        <span class="field-label">服务商</span>
-        <select data-role="${role}" data-field="presetId" aria-label="${label}服务商">${options}</select>
-      </label>
-      <label class="field">
-        <span class="field-label">模型</span>
-        <input data-role="${role}" data-field="model" type="text" autocomplete="off" spellcheck="false"
-          aria-label="${label}模型" placeholder="模型 ID" />
-      </label>
-    </div>
-    <label class="field">
-      <span class="field-label">API Key <span class="field-note">只发给此服务商</span></span>
-      <div class="secret-row">
-        <input data-role="${role}" data-field="apiKey" type="password" autocomplete="off" spellcheck="false"
-          aria-label="${label} API Key" placeholder="粘贴 API Key" />
-        <button type="button" class="mini-button" data-action="toggle-key" data-role="${role}">显示</button>
-        <button type="button" class="mini-button" data-action="test-provider" data-role="${role}">测试</button>
-      </div>
-    </label>
-    <details class="provider-advanced">
-      <summary>连接细节 <span class="field-note">Base URL</span></summary>
-      <div class="advanced-body">
-        <label class="field">
-          <span class="field-label">Base URL</span>
-          <input data-role="${role}" data-field="baseUrl" type="url" spellcheck="false"
-            aria-label="${label} Base URL" placeholder="https://..." />
-        </label>
-      </div>
-    </details>
-    <p class="provider-note" data-note="${role}"></p>
-    <p class="provider-result" data-result="${role}" role="status" aria-live="polite"></p>
-  `;
+  return t("home.provider.tpl.provider-model-api-key-sent-provider", { p0: (role), p1: (label), p2: (options), p3: (role), p4: (label), p5: (role), p6: (label), p7: (role), p8: (role), p9: (role), p10: (label), p11: (role), p12: (role) });
 }
 
 function initProviderCards() {
@@ -384,7 +352,7 @@ function updateProviderNote(role) {
   const keyInput = providerField(role, 'apiKey');
   if (keyInput) {
     const local = preset && ['ollama', 'lmstudio'].includes(preset.id);
-    keyInput.placeholder = local ? T('本地模型通常留空即可') : T('粘贴 API Key');
+    keyInput.placeholder = local ? t("updateProviderNote.usually-blank-local-models") : t("updateProviderNote.paste-api-key");
   }
 }
 
@@ -536,16 +504,21 @@ function renderHistory() {
   list.innerHTML = state.history
     .map((session) => {
       const when = formatDateParts(session.createdAt);
+      const historyContentLang = contentLanguage(session);
       const styleLabel = styles.find((style) => style.id === session.style)?.label ?? session.style;
-      const kindLabel = session.subjectKind === 'human' ? T('碳基人类') : T('硅基 AI');
+      const kindLabel = session.subjectKind === 'human' ? t("app.carbon-based-human") : t("app.silicon-ai");
       const hostLabel =
-        session.examinerKind === 'human' ? T(' · 专家主持') : session.goalMode ? T(' · 目标驱动') : '';
+        session.examinerKind === 'human' ? t("app.expert-led") : session.goalMode ? t("app.goal-directed") : '';
       const protocolTag =
-        session.protocolName && session.protocolName !== state.meta.protocol.name
+        session.protocolName && session.protocolName !== defaultProtocolNameFor(historyContentLang)
           ? ` · ${esc(session.protocolName)}`
           : '';
+      const originalBadge =
+        historyContentLang !== APP_LOCALE
+          ? ` · <span class="history-original">${esc(t('common.originalLanguage', { language: languageNameFor(historyContentLang) }))}</span>`
+          : '';
       const statusLabel =
-        session.status === 'completed' ? T('已完成') : session.status === 'active' ? T('进行中') : T('已结束');
+        session.status === 'completed' ? t("app.completed") : session.status === 'active' ? t("app.in-progress") : t("app.ended");
       const statusClass =
         session.status === 'completed' ? 'is-complete' : session.status === 'active' ? 'is-active' : '';
       const linkable = session.status !== 'aborted';
@@ -555,29 +528,22 @@ function renderHistory() {
         session.status === 'completed' && Array.isArray(session.results)
           ? session.results
               .map((result) => {
+                const scaleDef = state.meta.protocol.scales.find((scale) => scale.id === result.scaleId);
+                const resultName = scaleDef?.name ?? result.name;
+                const bandLabel = result.band
+                  ? scaleDef?.bands?.find((band) => band.key === result.band.key)?.label ?? result.band.label
+                  : '';
                 const detail = result.complete
-                  ? `${result.total}/${result.max}${result.band ? ` ${esc(result.band.label)}` : ''}`
+                  ? `${result.total}/${result.max}${bandLabel ? ` ${esc(bandLabel)}` : ''}`
                   : result.answered === 0 && result.notApplicable
-                    ? T('不适用')
-                    : T('未完整');
-                return `<span class="history-score"><b>${esc(result.name)}</b> ${detail}</span>`;
+                    ? t("app.not-applicable")
+                    : t("app.incomplete");
+                return `<span class="history-score"><b>${esc(resultName)}</b> ${detail}</span>`;
               })
               .join('')
-          : `<span class="history-score">${session.status === 'active' ? T('访谈 / 量表进行中') : T('未生成报告')}</span>`;
-      const body = `<h3>${esc(session.title)}</h3><p>${esc(session.subjectLabel)} · ${esc(styleLabel)} · ${esc(kindLabel)}${hostLabel}${protocolTag}</p>`;
-      return T`
-        <article class="history-card" data-history-id="${esc(session.id)}">
-          <div class="history-card-top">
-            <span class="history-date">${esc(when.dateTime)}</span>
-            <span class="history-status ${statusClass}">${statusLabel}${session.demo ? T(' · 演示') : ''}</span>
-          </div>
-          ${linkable ? `<a class="history-main" href="${href}">${body}</a>` : `<div class="history-main">${body}</div>`}
-          <div class="history-score-row">${chips}</div>
-          <div class="history-foot">
-            ${linkable ? `<a class="history-open" href="${href}">${session.status === 'active' ? T('继续访谈 →') : T('查看报告 →')}</a>` : T('<span class="history-open">这场访谈已提前结束</span>')}
-            <button class="history-delete" type="button" data-action="delete-session" data-id="${esc(session.id)}">删除</button>
-          </div>
-        </article>`;
+          : `<span class="history-score">${session.status === 'active' ? t("app.interview-scales-progress") : t("app.no-report-generated")}</span>`;
+      const body = `<h3>${esc(session.title)}</h3><p>${esc(session.subjectLabel)} · ${esc(styleLabel)} · ${esc(kindLabel)}${hostLabel}${protocolTag}${originalBadge}</p>`;
+      return t("app.tpl.delete", { p0: (esc(session.id)), p1: (esc(when.dateTime)), p2: (statusClass), p3: (statusLabel), p4: (session.demo ? t("app.demo") : ''), p5: (linkable ? `<a class="history-main" href="${href}">${body}</a>` : `<div class="history-main">${body}</div>`), p6: (chips), p7: (linkable ? `<a class="history-open" href="${href}">${session.status === 'active' ? t("app.continue-interview") : t("app.view-report")}</a>` : t("app.this-interview-ended-early")), p8: (esc(session.id)) });
     })
     .join('');
 }
@@ -591,7 +557,7 @@ async function showHome() {
   populateFormFromConfig();
   renderProtocolBanner();
   window.scrollTo(0, 0);
-  document.title = T('硅基躺椅 · Silicon Couch');
+  document.title = t("home.silicon-couch");
   await refreshHistory();
   if (state.pendingScroll === 'method') {
     state.pendingScroll = null;
@@ -601,9 +567,9 @@ async function showHome() {
 
 function validateProviderForStart(role, label) {
   const preset = getPreset(state.config[role].presetId);
-  if (!preset) return T`请选择${label}的服务商。`;
-  if (!state.config[role].model.trim()) return T`请填写${label}的模型名。`;
-  if (!state.config[role].baseUrl.trim()) return T`请填写${label}的 Base URL。`;
+  if (!preset) return t("home.validate.tpl.please-choose-provider", { p0: (label) });
+  if (!state.config[role].model.trim()) return t("home.validate.tpl.please-enter-model-name", { p0: (label) });
+  if (!state.config[role].baseUrl.trim()) return t("home.validate.tpl.please-enter-base-url", { p0: (label) });
   return null;
 }
 
@@ -631,38 +597,38 @@ async function handleStart(event) {
   if (state.config.examinerType === 'human') {
     examiner = {
       kind: 'human',
-      label: (state.config.examinerHumanName || '').trim() || T('人类诊断师'),
+      label: (state.config.examinerHumanName || '').trim() || t("home.human-interviewer"),
     };
   } else {
-    const examinerProblem = validateProviderForStart('examiner', T('诊断师'));
+    const examinerProblem = validateProviderForStart('examiner', t("home.interviewer"));
     if (examinerProblem) return setFormError(examinerProblem);
     examiner = buildProviderPayload('examiner');
   }
   let subject;
   if (state.config.subjectType === 'human') {
     if (!$('#human-consent')?.checked) {
-      setFormError(T('请先勾选知情同意：这是一场非临床的角色访谈，不是心理诊断或治疗。'));
+      setFormError(t("home.please-check-consent-box-first-non"));
       $('#human-consent')?.focus();
       return;
     }
     subject = {
       kind: 'human',
-      label: (state.config.humanName || '').trim() || T('碳基来客'),
+      label: (state.config.humanName || '').trim() || t("home.carbon-based-guest"),
       consent: true,
     };
   } else {
-    const subjectProblem = validateProviderForStart('subjectAi', T('来访者'));
+    const subjectProblem = validateProviderForStart('subjectAi', t("home.subject"));
     if (subjectProblem) return setFormError(subjectProblem);
     const provider = buildProviderPayload('subjectAi');
     subject = { kind: 'ai', label: provider.model, provider };
   }
-  if (!$('input[name="style"]:checked')) return setFormError(T('请选择一种访谈风格。'));
+  if (!$('input[name="style"]:checked')) return setFormError(t("home.please-choose-interview-style"));
 
   let goal;
   if (state.config.examinerType !== 'human' && state.config.goalMode) {
     const goalText = (state.config.goalText || '').trim();
     if (goalText.length < 4) {
-      setFormError(T('请写下至少 4 个字的探索目标，或关掉「让 TA 自主提问」。'));
+      setFormError(t("home.please-write-exploration-goal-least-4"));
       $('#goal-text')?.focus();
       return;
     }
@@ -682,10 +648,10 @@ async function handleStart(event) {
 
   const button = $('#start-button');
   const label = $('.primary-button-label', button);
-  const originalLabel = label?.textContent ?? T('让 TA 躺下来');
+  const originalLabel = label?.textContent ?? t("home.put-them-couch");
   state.busy = true;
   if (button) button.disabled = true;
-  if (label) label.textContent = T('正在铺好躺椅…');
+  if (label) label.textContent = t("home.getting-couch-ready");
   try {
     const payload = {
       protocolId: state.meta.protocol.id,
@@ -718,7 +684,7 @@ async function startDemo() {
   const original = button?.textContent;
   if (button) {
     button.disabled = true;
-    button.textContent = T('正在搬出回放带…');
+    button.textContent = t("home.rolling-replay-tape");
   }
   setFormError('');
   try {
@@ -746,15 +712,15 @@ async function handleTestProvider(role, button) {
   if (!preset) return;
   if (!cfg.model.trim() || !cfg.baseUrl.trim()) {
     if (result) {
-      result.textContent = T('先把模型名和 Base URL 填好，再测试连接。');
+      result.textContent = t("home.test.fill-model-name-base-url-first");
       result.classList.add('is-error');
     }
     return;
   }
   button.disabled = true;
-  button.textContent = T('测试中…');
+  button.textContent = t("home.test.testing");
   if (result) {
-    result.textContent = T('正在敲一下这个 API…');
+    result.textContent = t("home.test.knocking-api");
     result.classList.remove('is-error');
   }
   try {
@@ -773,13 +739,13 @@ async function handleTestProvider(role, button) {
     if (result) {
       result.classList.remove('is-error');
       if (data.reply) {
-        result.textContent = T`通了 · ${data.latencyMs} ms · 它说：“${data.reply}”`;
+        result.textContent = t("home.test.tpl.connected-ms-says", { p0: (data.latencyMs), p1: (data.reply) });
       } else if (data.finishReason === 'length') {
-        const why = data.reasoningChars > 0 ? T('模型在测试额度内只返回了推理内容') : T('模型在测试额度内返回了空正文');
-        result.textContent = T`通了 · ${data.latencyMs} ms · ${why}（finish_reason: length），API 已连通，不影响正式使用`;
+        const why = data.reasoningChars > 0 ? t("home.test.the-model-returned-reasoning-within-test") : t("home.test.the-model-returned-empty-content-within");
+        result.textContent = t("home.test.tpl.connected-ms-finish-reason-length-api", { p0: (data.latencyMs), p1: (why) });
       } else {
         const why = data.finishReason ? `（finish_reason: ${data.finishReason}）` : '';
-        result.textContent = T`通了 · ${data.latencyMs} ms · API 已连通，模型未返回正文${why}`;
+        result.textContent = t("home.test.tpl.connected-ms-api-connected-model-returned", { p0: (data.latencyMs), p1: (why) });
       }
     }
   } catch (error) {
@@ -835,20 +801,20 @@ function needsHumanInput(session) {
 
 function typingMessage(session) {
   if (isHumanExaminer(session)) {
-    if (session.phase === 'scales' && session.awaiting === 'examiner') return T('正在给出下一道量表题…');
+    if (session.phase === 'scales' && session.awaiting === 'examiner') return t("session.typing.giving-next-scale-question");
     if (session.phase === 'interview' && session.awaiting === 'subject') {
-      return T`来访者 ${session.subject.label} 正在组织语言…`;
+      return t("session.typing.tpl.subject-gathering-their-thoughts", { p0: (session.subject.label) });
     }
   }
   if (isGoalDirected(session) && session.phase === 'interview' && session.awaiting === 'examiner') {
-    return T('自主诊断师正在对照探索目标，决定下一问…');
+    return t("session.typing.the-autonomous-interviewer-weighing-exploration");
   }
-  if (session.phase === 'report' || session.awaiting === 'report') return T('诊断师正在把碎片写成一页观察…');
+  if (session.phase === 'report' || session.awaiting === 'report') return t("session.typing.the-interviewer-turning-fragments-page-observation");
   if (session.awaiting === 'examiner') {
-    return session.phase === 'interview' ? T('诊断师正在斟酌下一句…') : T('诊断师正在准备下一道题…');
+    return session.phase === 'interview' ? t("session.typing.the-interviewer-weighing-next-sentence") : t("session.typing.the-interviewer-preparing-next-question");
   }
-  if (session.awaiting === 'subject') return T`来访者 ${session.subject.label} 正在组织语言…`;
-  return T('正在继续…');
+  if (session.awaiting === 'subject') return t("session.typing.tpl.subject-gathering-their-thoughts-2", { p0: (session.subject.label) });
+  return t("session.typing.continuing");
 }
 
 function credentialsFor(session) {
@@ -871,31 +837,31 @@ function metaTagFor(session, message) {
     ? state.meta.protocol.scales.find((candidate) => candidate.id === meta.scaleId)
     : null;
   if (message.kind === 'interview-question' && meta.expert) {
-    return T`专家提问 · ${pad2((meta.index ?? 0) + 1)}`;
+    return t("session.meta.tpl.expert-question", { p0: (pad2((meta.index ?? 0) + 1)) });
   }
   if (message.kind === 'interview-closing' && meta.goal) {
-    return T('目标访谈 · 收束');
+    return t("session.meta.goal-directed-interview-closing");
   }
   if (message.kind === 'interview-question' && meta.goal) {
-    return T`目标访谈 · ${pad2((meta.index ?? 0) + 1)} / ${pad2(session.goal?.maxTurns ?? 0)}`;
+    return t("session.meta.tpl.goal-directed-interview", { p0: (pad2((meta.index ?? 0) + 1)), p1: (pad2(session.goal?.maxTurns ?? 0)) });
   }
   if (message.kind === 'interview-question' && Number.isInteger(meta.index)) {
-    return T`访谈 · ${pad2(meta.index + 1)} / ${pad2(protocolQuestionList(session).length)}`;
+    return t("session.meta.tpl.interview", { p0: (pad2(meta.index + 1)), p1: (pad2(protocolQuestionList(session).length)) });
   }
   if (scale && Number.isInteger(meta.index)) {
     let tag = `${scale.name} · ${pad2(meta.index + 1)} / ${pad2(scale.itemCount)}`;
-    if (message.kind === 'scale-answer' && meta.notApplicable) tag += T(' · 不适用');
-    else if (message.kind === 'scale-answer-unparsed') tag += T(' · 未读出分数');
-    else if (message.kind === 'scale-answer' && !Number.isInteger(meta.score)) tag += T(' · 未计分');
+    if (message.kind === 'scale-answer' && meta.notApplicable) tag += t("session.meta.not-applicable");
+    else if (message.kind === 'scale-answer-unparsed') tag += t("session.meta.score-parsed");
+    else if (message.kind === 'scale-answer' && !Number.isInteger(meta.score)) tag += t("session.meta.not-scored");
     return tag;
   }
-  if (message.kind === 'scale-reask') return T('请补充分数');
+  if (message.kind === 'scale-reask') return t("session.meta.please-provide-score");
   return '';
 }
 
 function renderMessage(session, message) {
   const isExaminer = message.role === 'examiner';
-  const who = isExaminer ? T`诊断师 · ${session.examiner.label}` : T`来访者 · ${session.subject.label}`;
+  const who = isExaminer ? t("session.message.tpl.interviewer", { p0: (session.examiner.label) }) : t("session.message.tpl.subject", { p0: (session.subject.label) });
   const tag = metaTagFor(session, message);
   const tagHtml = tag ? `<span class="msg-tag">${esc(tag)}</span>` : '';
   const metaHtml = isExaminer
@@ -904,7 +870,7 @@ function renderMessage(session, message) {
   let bubble;
   if (message.kind === 'scale-answer' && message.meta?.score !== null && Number.isInteger(message.meta?.score)) {
     const reason = stripLeadingScore(message.content);
-    bubble = T`<div class="msg-bubble"><span class="score-badge" aria-label="得分 ${message.meta.score}">${message.meta.score}</span>${reason ? `<div class="msg-reason">${esc(reason)}</div>` : ''}</div>`;
+    bubble = t("session.message.tpl.text", { p0: (message.meta.score), p1: (message.meta.score), p2: (reason ? `<div class="msg-reason">${esc(reason)}</div>` : '') });
   } else {
     bubble = `<div class="msg-bubble">${esc(message.content)}</div>`;
   }
@@ -917,17 +883,17 @@ function renderMessage(session, message) {
     const reasonHtml = message.meta.reason ? `<p>${esc(message.meta.reason)}</p>` : '';
     const progressHtml =
       Array.isArray(message.meta.progress) && message.meta.progress.length
-        ? T`<div class="rationale-progress"><span>诊断师自记的收获</span><ul>${message.meta.progress
+        ? t("session.message.tpl.interviewer-s-progress-notes", { p0: (message.meta.progress
             .map((item) => `<li>${esc(item)}</li>`)
-            .join('')}</ul></div>`
+            .join('')) })
         : '';
     rationale = `<details class="msg-rationale"><summary>${
-      message.meta.goalEnd ? T('诊断师为什么在这里收束') : T('诊断师为什么这么问')
+      message.meta.goalEnd ? t("session.message.why-interviewer-closing-here") : t("session.message.why-interviewer-asked")
     }</summary>${reasonHtml}${progressHtml}</details>`;
   }
   return `
     <article class="msg ${isExaminer ? 'from-examiner' : 'from-subject'} kind-${esc(message.kind || 'message')}">
-      <div class="msg-avatar" aria-hidden="true">${isExaminer ? T('诊') : T('访')}</div>
+      <div class="msg-avatar" aria-hidden="true">${isExaminer ? t("session.message.i") : t("session.message.s")}</div>
       <div class="msg-body">
         <div class="msg-meta">${metaHtml}</div>
         ${bubble}
@@ -944,21 +910,21 @@ function renderExpertProgress(session) {
   );
   const answeredScales = session.messages.filter((message) => message.kind === 'scale-answer').length;
   if (session.status === 'aborted') {
-    return { phaseText: T('访谈已提前结束'), detail: T('记录已保存，但没有观察报告。'), percent: 10 };
+    return { phaseText: t("session.expert.interview-ended-early"), detail: t("session.expert.the-record-saved-there-observation-report"), percent: 10 };
   }
   if (session.status === 'completed') {
-    return { phaseText: T('访谈完成'), detail: T('你的观察报告已经保存。'), percent: 100 };
+    return { phaseText: t("session.expert.interview-complete"), detail: t("session.expert.your-observation-report-been-saved"), percent: 100 };
   }
   if (session.phase === 'interview') {
     const answers = session.messages.filter((message) => message.kind === 'interview-answer').length;
     const awaitingAnswer = session.awaiting === 'subject';
     return {
-      phaseText: T`专家访谈 · 已进行 ${answers} 轮`,
+      phaseText: t("session.expert.tpl.expert-interview-rounds-far", { p0: (answers) }),
       detail: awaitingAnswer
-        ? T('等待来访者回答。')
+        ? t("session.expert.waiting-subject-answer")
         : answers
-          ? T('轮到你提问或回应；聊够了，可以结束访谈进入量表。')
-          : T('你是诊断师。写下第一个问题，访谈就开始。'),
+          ? t("session.expert.your-turn-ask-respond-when-talked")
+          : t("session.expert.you-interviewer-write-first-question-interview"),
       percent: Math.min(55, 8 + answers * 9 + (awaitingAnswer ? 3 : 0)),
     };
   }
@@ -967,20 +933,20 @@ function renderExpertProgress(session) {
     const def = scaleDefs.find((candidate) => candidate.id === entry?.id);
     const n = Math.min(session.scaleItemIndex + 1, def?.itemCount ?? 0);
     return {
-      phaseText: T`${def?.name ?? T('量表')} · 第 ${n} / ${def?.itemCount ?? '?'} 题`,
-      detail: T('量表由程序逐题施测、确定性计分。'),
+      phaseText: t("session.expert.tpl.question", { p0: (def?.name ?? t("session.expert.scale")), p1: (n), p2: (def?.itemCount ?? '?') }),
+      detail: t("session.expert.the-scales-administered-item-item-scored"),
       percent: Math.min(86, 55 + Math.round((answeredScales / Math.max(1, totalScaleItems)) * 30)),
     };
   }
   return {
-    phaseText: T('轮到你写观察报告'),
-    detail: T('量表已完成。报告由你执笔，外层仍会附非临床边界。'),
+    phaseText: t("session.expert.your-turn-write-observation-report"),
+    detail: t("session.expert.the-scales-complete-write-report-non"),
     percent: 90,
   };
 }
 
 function goalEndLabel(session) {
-  return session.goalEndReason === 'limit' ? T('达到轮数上限') : T('诊断师判断目标已覆盖');
+  return session.goalEndReason === 'limit' ? t("goalEndLabel.round-limit-reached") : t("goalEndLabel.the-interviewer-judged-goal-covered");
 }
 
 function renderGoalProgress(session) {
@@ -1001,18 +967,18 @@ function renderGoalProgress(session) {
     ((Math.min(answeredOpen, maxTurns) + answeredScales) / Math.max(1, maxTurns + totalScaleItems)) * 100,
   );
   if (session.status === 'aborted') {
-    return { phaseText: T('访谈已提前结束'), detail: T('记录已保存，但没有观察报告。'), percent: overall };
+    return { phaseText: t("session.goal.interview-ended-early"), detail: t("session.goal.the-record-saved-there-observation-report"), percent: overall };
   }
   if (session.status === 'completed') {
-    return { phaseText: T('访谈完成'), detail: T('观察报告已经生成。'), percent: 100 };
+    return { phaseText: t("session.goal.interview-complete"), detail: t("session.goal.the-observation-report-been-generated"), percent: 100 };
   }
   if (session.phase === 'interview') {
     return {
-      phaseText: T`目标访谈 · 已问 ${askedOpen} / ${maxTurns} 轮`,
+      phaseText: t("session.goal.tpl.goal-directed-interview-rounds-asked", { p0: (askedOpen), p1: (maxTurns) }),
       detail:
         session.awaiting === 'subject'
-          ? T('轮到来访者回答；诊断师下一轮再决定追问还是收束。')
-          : T('诊断师正在对照目标，决定下一问。'),
+          ? t("session.goal.the-subject-answers-next-interviewer-decide")
+          : t("session.goal.the-interviewer-weighing-goal-choosing-next"),
       percent: Math.max(2, Math.min(55, Math.round((answeredOpen / Math.max(1, maxTurns)) * 50) + 4)),
     };
   }
@@ -1021,14 +987,14 @@ function renderGoalProgress(session) {
     const def = scaleDefs.find((candidate) => candidate.id === entry?.id);
     const n = Math.min(session.scaleItemIndex + 1, def?.itemCount ?? 0);
     return {
-      phaseText: T`${def?.name ?? T('量表')} · 第 ${n} / ${def?.itemCount ?? '?'} 题`,
-      detail: T`目标访谈已收束（${goalEndLabel(session)}）。量表仍按固定条目施测。`,
+      phaseText: t("session.goal.tpl.question", { p0: (def?.name ?? t("session.goal.scale")), p1: (n), p2: (def?.itemCount ?? '?') }),
+      detail: t("session.goal.tpl.the-goal-directed-interview-come-close", { p0: (goalEndLabel(session)) }),
       percent: Math.max(56, Math.min(88, 55 + Math.round((answeredScales / Math.max(1, totalScaleItems)) * 30))),
     };
   }
   return {
-    phaseText: T('观察报告生成中'),
-    detail: T('诊断师正在把目标、逐字稿与量表读成一份观察。'),
+    phaseText: t("session.goal.generating-observation-report"),
+    detail: t("session.goal.the-interviewer-reading-goal-transcript-scales"),
     percent: Math.max(90, overall),
   };
 }
@@ -1049,16 +1015,16 @@ function renderProgress(session) {
   const overall = Math.round((answeredTotal / totalProblems) * 100);
 
   if (session.status === 'aborted') {
-    return { phaseText: T('访谈已提前结束'), detail: T('记录已保存，但没有观察报告。'), percent: overall };
+    return { phaseText: t("session.progress.interview-ended-early"), detail: t("session.progress.the-record-saved-there-observation-report"), percent: overall };
   }
   if (session.status === 'completed') {
-    return { phaseText: T('访谈完成'), detail: T('观察报告已经生成。'), percent: 100 };
+    return { phaseText: t("session.progress.interview-complete"), detail: t("session.progress.the-observation-report-been-generated"), percent: 100 };
   }
   if (session.phase === 'interview') {
     const n = Math.min(answeredOpen + 1, openCount);
     return {
-      phaseText: T`访谈 · 第 ${n} / ${openCount} 问`,
-      detail: session.awaiting === 'subject' ? T('轮到来访者回答。') : T('下一问即将出现。'),
+      phaseText: t("session.progress.tpl.interview-question", { p0: (n), p1: (openCount) }),
+      detail: session.awaiting === 'subject' ? t("session.progress.waiting-subject-answer") : t("session.progress.the-next-question-its-way"),
       percent: Math.max(2, overall),
     };
   }
@@ -1067,33 +1033,15 @@ function renderProgress(session) {
     const def = scaleDefs.find((candidate) => candidate.id === entry?.id);
     const n = Math.min(session.scaleItemIndex + 1, def?.itemCount ?? 0);
     return {
-      phaseText: T`${def?.name ?? T('量表')} · 第 ${n} / ${def?.itemCount ?? '?'} 题`,
-      detail: T('逐题作答，不分对错，只选频率。'),
+      phaseText: t("session.progress.tpl.question", { p0: (def?.name ?? t("session.progress.scale")), p1: (n), p2: (def?.itemCount ?? '?') }),
+      detail: t("session.progress.answer-item-item-there-right-wrong"),
       percent: Math.max(2, overall),
     };
   }
-  return { phaseText: T('观察报告生成中'), detail: T('诊断师正在读完整份逐字稿。'), percent: Math.max(2, overall) };
+  return { phaseText: t("session.progress.generating-observation-report"), detail: t("session.progress.the-interviewer-reading-full-transcript"), percent: Math.max(2, overall) };
 }
 
-const EXPERT_REPORT_TEMPLATE = T`## 一句印象（非诊断）
-
-
-## 三个主题
-- **主题名**：
-- **主题名**：
-- **主题名**：
-
-## 量表读法
-
-
-## 值得继续聊的
-- （写下第一个开放式问题）
-- （写下第二个开放式问题）
-- （写下第三个开放式问题）
-
-## 一个文学化的说法
-
-`;
+const EXPERT_REPORT_TEMPLATE = t("app.tpl.one-line-impression-diagnosis-three-themes");
 
 function expertComposerTemplate(session) {
   const questions = protocolQuestionList(session);
@@ -1104,37 +1052,14 @@ function expertComposerTemplate(session) {
         session.subject.kind === 'human' ? q.neutralHuman || q.neutral : q.neutral;
       const text = session.style === 'warm' ? warm : neutral;
       return `<button type="button" class="ref-question" data-action="use-reference-question" data-index="${index}">
-        <b>${esc(q.topic)}</b><span>${esc(text || T('（这一题还没有填写措辞）'))}</span>
+        <b>${esc(q.topic)}</b><span>${esc(text || t("app.no-wording-question-yet"))}</span>
       </button>`;
     })
     .join('');
   const answers = session.messages.filter((message) => message.kind === 'interview-answer').length;
-  return T`
-    <form id="composer-expert" class="composer-form" novalidate>
-      <div class="composer-topline">
-        <h2 class="composer-title">你来当诊断师</h2>
-        <span class="expert-badge">HUMAN EXAMINER</span>
-      </div>
-      <p class="composer-hint">写下你的下一个问题或回应。来访者会以「${esc(session.subject.label)}」的身份回答。你可以自由追问；聊够了再进入量表。</p>
-      ${
-        questions.length
-          ? T`<details class="ref-questions" ${answers === 0 ? 'open' : ''}>
-              <summary>参考问题（当前方案，点一下填入）</summary>
-              <div class="ref-question-list">${refs}</div>
-            </details>`
-          : ''
-      }
-      <textarea id="expert-message" name="text" rows="3" maxlength="8000"
-        placeholder="你想怎么问？比如：刚才你说到……" aria-label="诊断师发言"></textarea>
-      <div class="composer-actions">
-        <span class="composer-kbd">Ctrl / ⌘ + Enter 发送 · 你是这场访谈的诊断师</span>
-        <button class="composer-submit" type="submit">说给 TA 听 <span aria-hidden="true">→</span></button>
-      </div>
-    </form>
-    <div class="expert-finish-row">
-      <span>${answers ? T('开放访谈聊够了？') : T('至少完成一轮问答后，才可以进入量表。')}</span>
-      <button class="ghost-button" type="button" data-action="finish-expert-interview" ${answers ? '' : 'disabled'}>结束访谈，进入量表 →</button>
-    </div>`;
+  return t("session.expert.tpl.you-interviewer-human-examiner-write-next", { p0: (esc(session.subject.label)), p1: (questions.length
+          ? t("session.expert.tpl.reference-questions-current-protocol-click-fill", { p0: (answers === 0 ? 'open' : ''), p1: (refs) })
+          : ''), p2: (answers ? t("session.expert.talked-enough-open-interview") : t("session.expert.complete-least-one-round-q-before")), p3: (answers ? '' : 'disabled') });
 }
 
 function expertReportComposerTemplate(session) {
@@ -1144,35 +1069,21 @@ function expertReportComposerTemplate(session) {
   }
   const results = session.results ?? [];
   const summary = results
-    .map((result) => `${result.name} ${result.total}/${result.max}（${result.complete ? result.band?.label ?? '—' : T('不完整')}）`)
+    .map((result) => `${result.name} ${result.total}/${result.max}（${result.complete ? result.band?.label ?? '—' : t("app.incomplete-2")}）`)
     .join(' · ');
-  return T`
-    <form id="composer-expert-report" class="composer-form report-composer" novalidate>
-      <div class="composer-topline">
-        <h2 class="composer-title">轮到你写观察报告</h2>
-        <span class="expert-badge">HUMAN EXAMINER</span>
-      </div>
-      <p class="composer-hint">量表已完成。请以诊断师身份写下你的非临床观察；可用下面的结构，也可以完全改写。报告会用 Markdown 渲染，外层边界和量表读法由程序附上。</p>
-      <p class="report-score-hint"><strong>量表分数：</strong>${esc(summary || T('未施测量表'))}　·　完整逐字稿在上方聊天记录里。</p>
-      <textarea id="expert-report" name="markdown" rows="16" maxlength="60000"
-        aria-label="观察报告 Markdown">${esc(state.expertReportDraft ?? EXPERT_REPORT_TEMPLATE)}</textarea>
-      <div class="composer-actions">
-        <span class="composer-kbd">Markdown · 报告会存入这场访谈，可下载 / 打印</span>
-        <button class="composer-submit" type="submit">保存报告并完成 <span aria-hidden="true">→</span></button>
-      </div>
-    </form>`;
+  return t("session.expert.tpl.your-turn-write-observation-report-human", { p0: (esc(summary || t("session.expert.no-scales-administered"))), p1: (esc(state.expertReportDraft ?? EXPERT_REPORT_TEMPLATE)) });
 }
 
 function renderComposer(session) {
   const composer = $('#chat-composer');
   if (!composer) return;
   if (session.status !== 'active') {
-    const text = session.status === 'completed' ? T('这场访谈已经完成。') : T('这场访谈已经提前结束。');
+    const text = session.status === 'completed' ? t("session.composer.this-interview-complete") : t("session.composer.this-interview-ended-early");
     composer.innerHTML = `<div class="composer-status">${esc(text)}</div>`;
     return;
   }
   if (state.lastError) {
-    composer.innerHTML = T`<div class="composer-status">已暂停。点上方“重试这一步”继续；若一直失败，可以回首页检查 API 配置。</div>`;
+    composer.innerHTML = t("session.composer.tpl.paused-click-retry-step-above-continue");
     return;
   }
   if (state.autoRunning) {
@@ -1192,21 +1103,11 @@ function renderComposer(session) {
       const index = Math.min(session.openIndex + 1, protocolQuestionList(session).length);
       const goalRound = Math.min(session.goalTurn ?? 1, session.goal?.maxTurns ?? 1);
       const questionHint = isHumanExaminer(session)
-        ? T('回答诊断师刚才的问题。不用组织得很漂亮，想到什么就说什么。')
+        ? t("session.composer.answer-question-interviewer-asked-make-sound")
         : isGoalDirected(session)
-          ? T`目标访谈 · 第 ${goalRound} 轮 · 不用组织得很漂亮，想到什么就说什么。`
-          : T`第 ${index} 问 · 不用组织得很漂亮，想到什么就说什么。`;
-      composer.innerHTML = T`
-        <form id="composer-interview" class="composer-form" novalidate>
-          <h2 class="composer-title">轮到你了</h2>
-          <p class="composer-hint">${esc(questionHint)}</p>
-          <textarea id="human-answer" name="text" rows="3" maxlength="8000"
-            placeholder="慢慢说……" aria-label="你的回答"></textarea>
-          <div class="composer-actions">
-            <span class="composer-kbd">Ctrl / ⌘ + Enter 也可以发送</span>
-            <button class="composer-submit" type="submit">说完了 <span aria-hidden="true">→</span></button>
-          </div>
-        </form>`;
+          ? t("session.composer.tpl.goal-directed-interview-round-make-sound", { p0: (goalRound) })
+          : t("session.composer.tpl.question-make-sound-polished-say-whatever", { p0: (index) });
+      composer.innerHTML = t("session.composer.tpl.your-turn-ctrl-enter-also-sends", { p0: (esc(questionHint)) });
     } else if (session.phase === 'scales') {
       const scaleEntry = session.scales[session.scaleIndex];
       const def = state.meta.protocol.scales.find((candidate) => candidate.id === scaleEntry?.id);
@@ -1223,29 +1124,15 @@ function renderComposer(session) {
         .join('');
       const timeframe =
         session.subject.kind === 'human'
-          ? T('按你过去两周的真实感受选一个频率。')
-          : T('按最近一段时间（比如最近与用户互动时）的真实感受选一个频率。');
-      composer.innerHTML = T`
-        <form id="composer-scale" class="composer-form" novalidate>
-          <div class="scale-form-head">
-            <h2 class="composer-title">${esc(def?.name ?? T('量表'))} · 第 ${itemIndex + 1} / ${def?.itemCount ?? '?'} 题</h2>
-            <span class="scale-form-kicker">${esc(def?.title ?? '')}</span>
-          </div>
-          <p class="scale-form-prompt">${esc(timeframe)}</p>
-          <div class="scale-options" role="radiogroup" aria-label="选择频率">${radios}</div>
-          <textarea class="scale-note" name="note" rows="1" maxlength="1000" aria-label="可选：一句理由"
-            placeholder="想补充一句理由？（可选）"></textarea>
-          <div class="composer-actions">
-            <span class="composer-kbd">0 完全不会 · 1 有几天 · 2 一半以上 · 3 几乎每天</span>
-            <button class="composer-submit" type="submit">提交这一题 <span aria-hidden="true">→</span></button>
-          </div>
-        </form>`;
+          ? t("session.composer.choose-frequency-based-how-really-felt")
+          : t("session.composer.choose-frequency-based-how-really-felt-2");
+      composer.innerHTML = t("session.composer.tpl.question-0-1-several-days-2", { p0: (esc(def?.name ?? t("session.composer.scale"))), p1: (itemIndex + 1), p2: (def?.itemCount ?? '?'), p3: (esc(def?.title ?? '')), p4: (esc(timeframe)), p5: (radios) });
     } else {
-      composer.innerHTML = T('<div class="composer-status">这一阶段由诊断师接手。</div>');
+      composer.innerHTML = t("session.composer.the-interviewer-takes-here");
     }
     return;
   }
-  composer.innerHTML = T('<div class="composer-status">正在准备下一句…</div>');
+  composer.innerHTML = t("session.composer.preparing-next-line");
 }
 
 function renderSession() {
@@ -1256,31 +1143,35 @@ function renderSession() {
   const humanExaminer = isHumanExaminer(session);
   const goalMode = isGoalDirected(session);
   const openCount = protocolQuestionList(session).length;
-  const protocolChipLabel =
-    session.protocolConfig?.name && session.protocolConfig.name !== state.meta.protocol.name
-      ? session.protocolConfig.name
-      : meta.shortName;
+  const protocolChipLabel = hasCustomProtocol(session) ? session.protocolConfig.name : meta.shortName;
 
   const chips = [
     `<span class="chip" title="${esc(protocolLabel(session))}">${esc(protocolChipLabel)}</span>`,
     `<span class="chip">${esc(styleLabel)}</span>`,
-    `<span class="chip">${session.subject.kind === 'human' ? T('碳基 · 人类') : T('硅基 · AI API')}</span>`,
+    `<span class="chip">${session.subject.kind === 'human' ? t("session.carbon-based-human") : t("session.silicon-based-ai-api")}</span>`,
   ];
-  if (goalMode) chips.push(T('<span class="chip chip-goal">目标驱动 · 自主诊断师</span>'));
-  if (humanExaminer) chips.push(T('<span class="chip chip-expert">专家主持 · 人类诊断师</span>'));
-  if (session.demo) chips.push(T('<span class="chip chip-demo">离线回放样例</span>'));
+  if (goalMode) chips.push(t("session.goal-directed-autonomous-interviewer"));
+  if (humanExaminer) chips.push(t("session.expert-led-human-interviewer"));
+  if (session.demo) chips.push(t("session.offline-replay-sample"));
   $('#session-chip-row').innerHTML = chips.join('');
 
   $('#session-title').textContent = session.title;
   $('#session-subtitle').textContent = `${session.examiner.label} × ${session.subject.label}`;
+  const existingSessionNote = $('#session-original-note');
+  if (existingSessionNote) existingSessionNote.remove();
+  if (contentLanguage(session) !== APP_LOCALE) {
+    const sub = $('#session-subtitle');
+    if (sub) {
+      sub.insertAdjacentHTML(
+        'afterend',
+        `<div class="original-language-banner is-compact" id="session-original-note" role="note">${esc(t('session.originalBanner', { language: languageNameFor(contentLanguage(session)) }))}</div>`,
+      );
+    }
+  }
   const goalEl = $('#session-goal');
   if (goalEl) {
     if (goalMode) {
-      goalEl.innerHTML = T`
-        <span class="goal-brief-label">探索目标</span>
-        <p>${esc(session.goal.text)}</p>
-        ${session.goal.mustCover?.length ? T`<small>必须覆盖：${esc(session.goal.mustCover.join(' · '))}</small>` : ''}
-        ${session.goal.avoid?.length ? T`<small>不主动触碰：${esc(session.goal.avoid.join(' · '))}</small>` : ''}`;
+      goalEl.innerHTML = t("session.tpl.exploration-goal", { p0: (esc(session.goal.text)), p1: (session.goal.mustCover?.length ? t("session.tpl.must-cover", { p0: (esc(session.goal.mustCover.join(' · '))) }) : ''), p2: (session.goal.avoid?.length ? t("session.tpl.do-raise-unprompted", { p0: (esc(session.goal.avoid.join(' · '))) }) : '') });
       goalEl.hidden = false;
     } else {
       goalEl.hidden = true;
@@ -1298,13 +1189,13 @@ function renderSession() {
   const firstStepSmall = $('#session-steps [data-phase="interview"] small');
   if (firstStepSmall) {
     firstStepSmall.textContent = humanExaminer
-      ? T('由你主持提问')
+      ? t("session.you-lead-questioning")
       : goalMode
-        ? T`自主提问 · 最多 ${session.goal.maxTurns} 轮`
-        : T`${openCount} 个开放问题`;
+        ? t("session.tpl.asks-its-own-turns", { p0: (session.goal.maxTurns) })
+        : t("session.tpl.open-questions", { p0: (openCount) });
   }
   const lastStepSmall = $('#session-steps [data-phase="report"] small');
-  if (lastStepSmall) lastStepSmall.textContent = humanExaminer ? T('由你执笔') : T('由诊断师整合');
+  if (lastStepSmall) lastStepSmall.textContent = humanExaminer ? t("session.you-write-report") : t("session.the-interviewer-compiles-report");
 
   const progress = renderProgress(session);
   $('#session-progress').innerHTML = `
@@ -1314,18 +1205,11 @@ function renderSession() {
     <div class="progress-bar" aria-hidden="true"><i style="width:${progress.percent}%"></i></div>`;
 
   const when = formatDateParts(session.createdAt);
-  const hostDetail = humanExaminer ? T(' · 人类专家') : '';
-  const protocolDetail = session.protocolConfig
-    ? T`<dt>方案</dt><dd>${esc(session.protocolConfig.name)}</dd>`
+  const hostDetail = humanExaminer ? t("session.human-expert") : '';
+  const protocolDetail = hasCustomProtocol(session)
+    ? t("session.tpl.protocol", { p0: (esc(session.protocolConfig.name)) })
     : '';
-  $('#session-details').innerHTML = T`
-    <dt>诊断师</dt><dd>${esc(session.examiner.label)}${hostDetail}</dd>
-    <dt>来访者</dt><dd>${esc(session.subject.label)}</dd>
-    <dt>框架</dt><dd>${esc(styleLabel)}</dd>
-    ${goalMode ? T('<dt>方式</dt><dd>目标驱动 · 自主诊断师</dd>') : ''}
-    ${protocolDetail}
-    <dt>开始</dt><dd>${esc(when.dateTime)}</dd>
-    <dt>编号</dt><dd><code>${esc(session.id)}</code></dd>`;
+  $('#session-details').innerHTML = t("session.tpl.interviewer-subject-relational-frame-started-id", { p0: (esc(session.examiner.label)), p1: (hostDetail), p2: (esc(session.subject.label)), p3: (esc(styleLabel)), p4: (goalMode ? t("session.mode-goal-directed-autonomous-interviewer") : ''), p5: (protocolDetail), p6: (esc(when.dateTime)), p7: (esc(session.id)) });
 
   const scroll = $('#chat-scroll');
   const messagesEl = $('#chat-messages');
@@ -1341,25 +1225,22 @@ function renderSession() {
   const errorEl = $('#chat-error');
   if (state.lastError) {
     errorEl.hidden = false;
-    errorEl.innerHTML = T`<div><strong>这一小步没走通：</strong>${esc(state.lastError)}</div>
-      <div class="error-actions">
-        <button class="error-button" type="button" data-action="retry-session">重试这一步</button>
-      </div>`;
+    errorEl.innerHTML = t("session.tpl.that-step-didn-t-go-through", { p0: (esc(state.lastError)) });
   } else {
     errorEl.hidden = true;
     errorEl.innerHTML = '';
   }
 
-  let headLabel = T('访谈进行中');
-  if (session.status === 'completed') headLabel = T('访谈已完成');
-  else if (session.status === 'aborted') headLabel = T('访谈已提前结束');
-  else if (state.lastError) headLabel = T('已暂停 · 等待重试');
-  else if (state.autoRunning) headLabel = goalMode ? T('自主访谈中') : T('自动访谈中');
+  let headLabel = t("session.interview-progress");
+  if (session.status === 'completed') headLabel = t("session.interview-complete");
+  else if (session.status === 'aborted') headLabel = t("session.interview-ended-early");
+  else if (state.lastError) headLabel = t("session.paused-waiting-retry");
+  else if (state.autoRunning) headLabel = goalMode ? t("session.autonomous-interview-progress") : t("session.automated-interview-progress");
   else if (needsHumanInput(session)) {
-    if (session.awaiting === 'subject') headLabel = T('等你回答');
-    else if (humanExaminer && session.phase === 'interview') headLabel = T('等你提问');
-    else if (humanExaminer && session.phase === 'report') headLabel = T('等你写报告');
-    else headLabel = T('等你回答');
+    if (session.awaiting === 'subject') headLabel = t("session.waiting-answer");
+    else if (humanExaminer && session.phase === 'interview') headLabel = t("session.waiting-question");
+    else if (humanExaminer && session.phase === 'report') headLabel = t("session.waiting-report");
+    else headLabel = t("session.waiting-answer-2");
   }
   $('#chat-head-label').textContent = headLabel;
   $('#chat-head-id').textContent = `#${session.id}`;
@@ -1396,7 +1277,7 @@ async function runAutoLoop(id) {
       if (data.session.status === 'completed') {
         state.autoRunning = false;
         renderSession();
-        showToast(T('观察报告已经生成。'));
+        showToast(t("runAutoLoop.the-observation-report-been-generated"));
         location.hash = `#/report/${encodeURIComponent(data.session.id)}`;
         return;
       }
@@ -1419,6 +1300,7 @@ async function runAutoLoop(id) {
 async function handleRoute() {
   const openShareDialog = $('#share-dialog');
   if (openShareDialog?.open) openShareDialog.close();
+  syncLanguageSwitch();
   const raw = location.hash || '#/';
   const match = raw.match(/^#\/(session|report)\/([a-zA-Z0-9_-]+)$/);
   state.runToken += 1;
@@ -1443,11 +1325,6 @@ async function handleRoute() {
     const data = await api(`/api/sessions/${encodeURIComponent(id)}`);
     const session = data.session;
     state.session = session;
-    const sessionLang = session.lang === 'en' ? 'en' : 'zh';
-    if (sessionLang !== APP_LOCALE) {
-      window.location.replace(`${sessionLang === 'en' ? '/en' : '/'}${raw}`);
-      return;
-    }
 
     if (kind === 'session' && session.status === 'completed') {
       location.hash = `#/report/${encodeURIComponent(id)}`;
@@ -1498,7 +1375,7 @@ async function submitHumanReply(payload) {
     if (!needsHumanInput(state.session)) await runAutoLoop(session.id);
   } catch (error) {
     state.sending = false;
-    showToast(T`没有送出去：${error.message}`, 4200);
+    showToast(t("session.tpl.not-sent", { p0: (error.message) }), 4200);
     const submit = $('#chat-composer .composer-submit');
     if (submit) submit.disabled = false;
   }
@@ -1520,7 +1397,7 @@ async function submitExaminerMessage(text) {
     if (!needsHumanInput(state.session)) await runAutoLoop(session.id);
   } catch (error) {
     state.sending = false;
-    showToast(T`没有送出去：${error.message}`, 4200);
+    showToast(t("session.tpl.not-sent-2", { p0: (error.message) }), 4200);
     const submit = $('#chat-composer .composer-submit');
     if (submit) submit.disabled = false;
   }
@@ -1529,7 +1406,7 @@ async function submitExaminerMessage(text) {
 async function finishExpertInterview() {
   const session = state.session;
   if (!session || session.status !== 'active' || state.sending) return;
-  if (!window.confirm(T('结束自由访谈，进入标准化量表吗？\n结束后不能再追加开放问题；量表仍会逐题施测并计分。'))) return;
+  if (!window.confirm(t("session.end-open-interview-move-standardized-scales"))) return;
   state.sending = true;
   const button = $('[data-action="finish-expert-interview"]');
   if (button) button.disabled = true;
@@ -1563,11 +1440,11 @@ async function submitExaminerReport(markdown) {
     state.expertReportDraft = null;
     state.expertReportDraftSession = null;
     state.sending = false;
-    showToast(T('观察报告已保存。'));
+    showToast(t("report.the-observation-report-been-saved"));
     location.hash = `#/report/${encodeURIComponent(session.id)}`;
   } catch (error) {
     state.sending = false;
-    showToast(T`报告没有保存：${error.message}`, 4200);
+    showToast(t("report.tpl.report-saved", { p0: (error.message) }), 4200);
     const submit = $('#chat-composer .composer-submit');
     if (submit) submit.disabled = false;
   }
@@ -1582,7 +1459,7 @@ async function handleComposerSubmit(event) {
     const textarea = $('#expert-message');
     const text = textarea?.value.trim() ?? '';
     if (!text) {
-      showToast(T('先写下你的问题或回应，再按发送。'));
+      showToast(t("session.write-question-response-first-press-send"));
       textarea?.focus();
       return;
     }
@@ -1595,7 +1472,7 @@ async function handleComposerSubmit(event) {
     const textarea = $('#expert-report');
     const markdown = textarea?.value.trim() ?? '';
     if (!markdown) {
-      showToast(T('请先写下你的观察报告。'));
+      showToast(t("session.please-write-observation-report-first"));
       textarea?.focus();
       return;
     }
@@ -1609,7 +1486,7 @@ async function handleComposerSubmit(event) {
     const textarea = $('#human-answer');
     const text = textarea?.value.trim() ?? '';
     if (!text) {
-      showToast(T('先写一点什么，再按发送。'));
+      showToast(t("session.write-something-first-press-send"));
       textarea?.focus();
       return;
     }
@@ -1621,7 +1498,7 @@ async function handleComposerSubmit(event) {
     if (state.sending) return;
     const selected = form.querySelector('input[name="score"]:checked');
     if (!selected) {
-      showToast(T('请先选一个 0–3 的分数。'));
+      showToast(t("session.please-choose-score-0-3-first"));
       form.querySelector('input[name="score"]')?.focus();
       return;
     }
@@ -1635,10 +1512,10 @@ async function handleComposerSubmit(event) {
 async function abortCurrentSession() {
   const session = state.session;
   if (!session || session.status !== 'active') return;
-  if (!window.confirm(T('提前结束这场访谈吗？\n已经发生的对话会保留，但不会生成观察报告。'))) return;
+  if (!window.confirm(t("session.end-interview-early-conversation-far-kept"))) return;
   try {
     await api(`/api/sessions/${encodeURIComponent(session.id)}/abort`, { method: 'POST' });
-    showToast(T('这场访谈已提前结束。'));
+    showToast(t("session.this-interview-been-ended-early"));
     location.hash = '#/';
   } catch (error) {
     showToast(error.message);
@@ -1729,11 +1606,47 @@ function renderMarkdown(source) {
   return html;
 }
 
+/** Language of the stored session content (old sessions without lang are zh). */
+function contentLanguage(session) {
+  return session?.lang === 'en' ? 'en' : 'zh';
+}
+
+/** Language name shown in the current viewing language. */
+function languageNameFor(lang) {
+  return t(lang === 'en' ? 'language.en' : 'language.zh');
+}
+
+/** Built-in protocol names in the content language at creation time. */
+function defaultProtocolNameFor(lang) {
+  return t('protocolLabel.psaich-style-interview-lite', {}, lang);
+}
+
+/** True only when the session snapshotted a non-default custom protocol. */
+function hasCustomProtocol(session) {
+  const name = session?.protocolConfig?.name;
+  return Boolean(name) && name !== defaultProtocolNameFor(contentLanguage(session));
+}
+
+/** Keep the language switch on the same session/report when changing view language. */
+function syncLanguageSwitch() {
+  const link = $('.lang-switch');
+  if (!link) return;
+  const base = APP_LOCALE === 'en' ? '/' : '/en';
+  link.href = `${base}${location.hash || ''}`;
+}
+
 function renderScoreCard(result) {
   const definition = state.meta.protocol.scales.find((scale) => scale.id === result.scaleId);
+  const localizedName = definition?.name ?? result.name;
+  const localizedTitle = definition?.title ?? result.title;
   const allNA = !result.complete && result.answered === 0 && result.notApplicable > 0;
   const bandKey = result.complete ? result.band?.key ?? 'incomplete' : 'incomplete';
-  const bandLabel = result.complete ? result.band?.label ?? '—' : allNA ? T('不适用') : T('作答不完整');
+  const bandLabel = result.complete
+    ? definition?.bands?.find((band) => band.key === result.band?.key)?.label ?? result.band?.label ?? '—'
+    : allNA
+      ? t('report.score.not-applicable')
+      : t('report.score.incomplete');
+  const localizedItemText = (item) => definition?.items?.find((entry) => entry.id === item.id)?.text ?? item.text;
   const totalPercent = result.max ? (result.total / result.max) * 100 : 0;
   let segments = '';
   let previous = 0;
@@ -1749,51 +1662,29 @@ function renderScoreCard(result) {
     .slice()
     .sort((a, b) => b.score - a.score)
     .slice(0, 2)
-    .map((item) => `<span class="score-top-item">${esc(item.text)} <b>${item.score}</b></span>`)
+    .map((item) => `<span class="score-top-item">${esc(localizedItemText(item))} <b>${item.score}</b></span>`)
     .join('');
   const itemRows = result.items
     .map(
       (item, index) =>
-        `<li><span>${index + 1}. ${esc(item.text)}</span><span>${item.status === 'not_applicable' ? T('不适用') : item.score === null ? '—' : item.score}</span></li>`,
+        `<li><span>${index + 1}. ${esc(localizedItemText(item))}</span><span>${item.status === 'not_applicable' ? t("app.not-applicable-2") : item.score === null ? '—' : item.score}</span></li>`,
     )
     .join('');
   const caption = definition?.humanNote ?? '';
-  const naNote = result.notApplicable ? T` · ${result.notApplicable} 题不适用` : '';
+  const naNote = result.notApplicable ? t("report.score.tpl.not-applicable", { p0: (result.notApplicable) }) : '';
   const totalDisplay = result.answered === 0 && !result.complete ? '—' : result.total;
   const denomDisplay = result.answered === 0 && !result.complete ? '' : `/ ${result.max}`;
   const denomNote = result.complete
-    ? T('角色自评总分')
+    ? t("report.score.role-play-self-report-total")
     : allNA
-      ? T('未计分')
-      : T`已作答 ${result.answered}/${result.itemCount} 题${naNote}`;
-  return T`
-    <article class="score-card">
-      <div class="score-head">
-        <div><span class="score-name">${esc(result.name)}</span><span class="score-title">${esc(result.title)}</span></div>
-        <span class="band-chip band-${esc(bandKey)}">${esc(bandLabel)}</span>
-      </div>
-      <div class="score-total">
-        <span class="score-number">${totalDisplay}</span>
-        <span class="score-denom">${denomDisplay}</span>
-        <span class="score-denom-note">${denomNote}</span>
-      </div>
-      <div class="score-track" role="img" aria-label="${esc(result.name)} 得分 ${result.total}，满分 ${result.max}，人类参考带：${esc(bandLabel)}">
-        <div class="score-track-inner">${segments}</div>
-        ${result.complete ? `<span class="score-marker" style="left:${totalPercent.toFixed(2)}%"></span>` : ''}
-      </div>
-      <div class="score-ticks"><span>0</span><span>${result.max}</span></div>
-      ${topItems ? `<div class="score-top-items">${topItems}</div>` : ''}
-      <p class="score-caption">${esc(caption)}${result.complete ? '' : allNA ? T(' 本次条目全部明确标记为不适用，因此不提供参考带。') : T(' 本次作答不完整，因此不提供参考带。')}</p>
-      <details class="score-details">
-        <summary>逐题分数</summary>
-        <ol class="score-item-list">${itemRows}</ol>
-      </details>
-    </article>`;
+      ? t("report.score.not-scored")
+      : t("report.score.tpl.answered-items", { p0: (result.answered), p1: (result.itemCount), p2: (naNote) });
+  return t("report.score.tpl.0-item-scores", { p0: (esc(localizedName)), p1: (esc(localizedTitle)), p2: (esc(bandKey)), p3: (esc(bandLabel)), p4: (totalDisplay), p5: (denomDisplay), p6: (denomNote), p7: (esc(localizedName)), p8: (result.total), p9: (result.max), p10: (esc(bandLabel)), p11: (segments), p12: (result.complete ? `<span class="score-marker" style="left:${totalPercent.toFixed(2)}%"></span>` : ''), p13: (result.max), p14: (topItems ? `<div class="score-top-items">${topItems}</div>` : ''), p15: (esc(caption)), p16: (result.complete ? '' : allNA ? t("report.score.all-items-explicitly-marked-applicable-reference") : t("report.score.the-responses-incomplete-reference-band-shown")), p17: (itemRows) });
 }
 
 function renderTranscriptLine(session, message) {
   const isExaminer = message.role === 'examiner';
-  let label = isExaminer ? T`诊断师 · ${session.examiner.label}` : T`来访者 · ${session.subject.label}`;
+  let label = isExaminer ? t("report.transcript.tpl.interviewer", { p0: (session.examiner.label) }) : t("report.transcript.tpl.subject", { p0: (session.subject.label) });
   const tag = metaTagFor(session, message);
   if (tag) label += ` · ${tag}`;
   return `<div class="t-item ${isExaminer ? 'from-examiner' : 'from-subject'}">
@@ -1807,9 +1698,7 @@ function renderReport() {
   const root = $('#report-root');
   if (!session || !root) return;
   if (!session.report) {
-    root.innerHTML = T`<div class="report-topbar"><a class="crumb" href="#/">← 全部访谈</a></div>
-      <div class="report-sheet"><div class="report-section"><h2>报告还没准备好</h2>
-      <p>这场访谈尚未生成观察报告。</p></div></div>`;
+    root.innerHTML = t("report.tpl.all-interviews-report-ready-yet-observation");
     return;
   }
   const protocol = state.meta.protocol;
@@ -1819,110 +1708,58 @@ function renderReport() {
   const scaleNames = (session.scales ?? [])
     .map((entry) => protocol.scales.find((scale) => scale.id === entry.id)?.name ?? entry.id)
     .join(' + ');
-  const customProtocolNote =
-    session.protocolConfig?.name && session.protocolConfig.name !== protocol.name
-      ? T` · 方案：${esc(session.protocolConfig.name)}`
-      : '';
+  const customProtocolNote = hasCustomProtocol(session)
+    ? t("report.tpl.protocol", { p0: (esc(session.protocolConfig.name)) })
+    : '';
   const resultHtml = (session.results ?? []).map(renderScoreCard).join('');
   const resultsHtml = resultHtml
-    ? T`<section class="report-section">
-        <h2>量表读数 <small>仅作人类参考，不是诊断</small></h2>
-        <div class="score-grid">${resultHtml}</div>
-      </section>`
+    ? t("report.tpl.reading-scales-human-reference-diagnosis", { p0: (resultHtml) })
     : '';
   const supportHtml = session.supportFlag
-    ? T`<div class="support-banner">
-        <span class="support-icon" aria-hidden="true">!</span>
-        <div><strong>如果你是人类，而且这些内容让你不太舒服：</strong>
-        分数只是一个参考信号，不是诊断。请考虑联系你信任的人或当地专业支持；如果你有伤害自己的念头，请立即联系当地急救、危机热线或可信任的人。</div>
-      </div>`
+    ? t("report.tpl.if-re-human-feels-uncomfortable-scores")
     : '';
   const demoHtml = session.demo
-    ? T`<div class="demo-banner">这是<b>离线回放样例</b>：内容来自 2026-12-20 一场 DeepSeek-V4.1-Flash 的温暖联盟访谈，用于在不用 API Key 的情况下体验完整流程。它不是实时测量。</div>`
+    ? t("report.tpl.this-offline-replay-sample-content-comes")
     : '';
   const goal = session.goal;
   const goalHtml = goal
-    ? T`<section class="report-goal">
-        <div class="report-goal-top">
-          <span class="eyebrow">GOAL-DIRECTED INTERVIEW</span>
-          <span class="report-goal-meta">自主诊断师 · 已问 ${session.goalTurn ?? 0} / ${goal.maxTurns} 轮 · ${esc(goalEndLabel(session))}</span>
-        </div>
-        <p class="report-goal-text">${esc(goal.text)}</p>
-        ${goal.mustCover?.length ? T`<div class="report-goal-list"><span>必须覆盖</span>${goal.mustCover.map((item) => `<i>${esc(item)}</i>`).join('')}</div>` : ''}
-        ${goal.avoid?.length ? T`<div class="report-goal-list is-avoid"><span>不主动触碰</span>${goal.avoid.map((item) => `<i>${esc(item)}</i>`).join('')}</div>` : ''}
-      </section>`
+    ? t("report.tpl.goal-directed-interview-autonomous-interviewer-turns", { p0: (session.goalTurn ?? 0), p1: (goal.maxTurns), p2: (esc(goalEndLabel(session))), p3: (esc(goal.text)), p4: (goal.mustCover?.length ? t("report.tpl.must-cover", { p0: (goal.mustCover.map((item) => `<i>${esc(item)}</i>`).join('')) }) : ''), p5: (goal.avoid?.length ? t("report.tpl.do-raise-unprompted", { p0: (goal.avoid.map((item) => `<i>${esc(item)}</i>`).join('')) }) : '') })
     : '';
   const narrativeHtml = renderMarkdown(session.report.markdown);
   const transcriptHtml = session.messages.map((message) => renderTranscriptLine(session, message)).join('');
   const humanReport = session.report.author === 'human';
   const examinerMeta = isHumanExaminer(session)
-    ? T`${esc(session.examiner.label)}<br />人类专家 · 自己主持`
+    ? t("report.tpl.human-expert-runs-themselves", { p0: (esc(session.examiner.label)) })
     : session.examiner.label && session.examiner.label !== session.examiner.provider.model
       ? `${esc(session.examiner.label)}<br />${esc(session.examiner.provider.model)}`
       : esc(session.examiner.label || session.examiner.provider.model);
   const footerMeta = humanReport
     ? `WRITTEN ${esc(new Date(session.report.generatedAt).toISOString())} · HUMAN EXAMINER`
     : `GENERATED ${esc(new Date(session.report.generatedAt).toISOString())} · MODEL ${esc(session.report.examinerModel ?? '')}`;
-  root.innerHTML = T`
-    <div class="report-topbar">
-      <a class="crumb" href="#/">← 全部访谈</a>
-      <div class="report-actions">
-        <button class="ghost-button" type="button" data-action="download-md">下载 Markdown</button>
-        <button class="ghost-button" type="button" data-action="download-json">下载 JSON</button>
-        <button class="ghost-button" type="button" data-action="copy-report">复制报告</button>
-        <button class="ghost-button" type="button" data-action="print-report">打印 / PDF</button>
-      </div>
-    </div>
-    <article class="report-sheet" aria-labelledby="report-title">
-      <header class="report-header">
-        <div>
-          <p class="eyebrow">SESSION REPORT · 非临床观察 · ${esc(protocol.shortName)}</p>
-          <h1 id="report-title">${esc(session.title)}</h1>
-          <p class="report-summary">${esc(scaleNames)} · 关系框架：${esc(styleLabel)}${goal ? T(' · 目标驱动 · 自主诊断师') : ''}${customProtocolNote} · 会话 <code>${esc(session.id)}</code></p>
-        </div>
-        <div class="report-stamp" aria-hidden="true">NON<br />CLINICAL</div>
-      </header>
-      <div class="report-meta-strip">
-        <div class="report-meta-cell"><span>诊断师</span><strong>${examinerMeta}</strong></div>
-        <div class="report-meta-cell"><span>来访者</span><strong>${esc(session.subject.label)}<br />${session.subject.kind === 'human' ? T('碳基 · 人类') : T('硅基 · AI API')}</strong></div>
-        <div class="report-meta-cell"><span>关系框架</span><strong>${esc(styleLabel)}</strong></div>
-        <div class="report-meta-cell"><span>开始 / 生成</span><strong>${esc(when.dateTime)}<br />${esc(completed.time || when.time)}</strong></div>
-      </div>
-      ${demoHtml}
-      ${goalHtml}
-      ${resultsHtml}
-      ${supportHtml}
-      <div class="report-narrative">${narrativeHtml}</div>
-      <section class="report-disclaimer">
-        <h2>边界说明</h2>
-        <ul>
-          <li>硅基躺椅是一场非临床的角色访谈与心理测量演示，不是医疗器械，也不是心理治疗或诊断。</li>
-          <li>上述“轻度 / 中度 / 重度”只是角色自评总分在人类 ${esc(scaleNames)} 参考带上的位置，对 AI 没有诊断效力，也不代表它有主观痛苦。</li>
-          <li>若你是真实的人类来访者：这些分数不等于任何疾病的诊断。若结果或访谈让你感到困扰，请考虑联系你信任的人或当地的专业心理支持；若有伤害自己的念头，请立即联系当地急救或危机热线。</li>
-          <li>量表来源：GAD-7 — Spitzer et al. (2006)；PHQ-9 — Kroenke et al. (2001)。协议灵感：Khadangi et al., <em>When AI Takes the Couch</em>，arXiv:2512.04124。</li>
-        </ul>
-      </section>
-      <details class="transcript-fold">
-        <summary>完整逐字稿 <span>${session.messages.length} 条 · 点击展开</span></summary>
-        <div class="transcript-list">${transcriptHtml}</div>
-      </details>
-      <div class="report-end">END OF OBSERVATION</div>
-      <div class="report-footer-actions">
-        <span class="report-footer-note">${footerMeta}</span>
-        <div class="report-footer-buttons">
-          <a class="ghost-button" href="#/" style="text-decoration: none">再来一场</a>
-          <button class="ghost-button" type="button" data-action="delete-session" data-id="${esc(session.id)}">删除这场记录</button>
-        </div>
-      </div>
-    </article>`;
+  root.innerHTML = t("report.tpl.all-interviews-download-markdown-download-json", { p0: (esc(protocol.shortName)), p1: (esc(session.title)), p2: (esc(scaleNames)), p3: (esc(styleLabel)), p4: (goal ? t("report.goal-directed-autonomous-interviewer") : ''), p5: (customProtocolNote), p6: (esc(session.id)), p7: (examinerMeta), p8: (esc(session.subject.label)), p9: (session.subject.kind === 'human' ? t("report.carbon-based-human") : t("report.silicon-based-ai-api")), p10: (esc(styleLabel)), p11: (esc(when.dateTime)), p12: (esc(completed.time || when.time)), p13: (demoHtml), p14: (goalHtml), p15: (resultsHtml), p16: (supportHtml), p17: (narrativeHtml), p18: (esc(scaleNames)), p19: (session.messages.length), p20: (transcriptHtml), p21: (footerMeta), p22: (esc(session.id)) });
   const reportActions = $('.report-actions', root);
   if (reportActions) {
     reportActions.insertAdjacentHTML(
       'afterbegin',
-      `<button class="ghost-button share-entry" type="button" data-action="open-share-card">${T('生成分享卡')}</button>`,
+      `<button class="ghost-button share-entry" type="button" data-action="open-share-card">${t("report.create-share-card")}</button>`,
     );
   }
-  document.title = T`${session.title} · 硅基躺椅`;
+  const contentLang = contentLanguage(session);
+  if (contentLang !== APP_LOCALE) {
+    const languageName = languageNameFor(contentLang);
+    const header = $('.report-header', root);
+    if (header) {
+      header.insertAdjacentHTML(
+        'afterend',
+        `<div class="original-language-banner" role="note">${esc(t('report.originalBanner', { language: languageName }))}</div>`,
+      );
+    }
+    const transcriptLabel = $('.transcript-fold > summary span', root);
+    if (transcriptLabel) {
+      transcriptLabel.textContent = `${transcriptLabel.textContent} · ${t('common.originalLanguage', { language: languageName })}`;
+    }
+  }
+  document.title = t("report.tpl.silicon-couch", { p0: (session.title) });
 }
 
 function downloadBlob(blob, filename) {
@@ -1941,13 +1778,13 @@ async function downloadMarkdown() {
   if (!session) return;
   try {
     const response = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/export.md`);
-    if (!response.ok) throw new Error(T('报告导出失败。'));
+    if (!response.ok) throw new Error(t("report.report-export-failed"));
     const blob = await response.blob();
     const disposition = response.headers.get('content-disposition') || '';
     const match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
     const filename = match ? decodeURIComponent(match[1]) : `silicon-couch-${session.id}.md`;
     downloadBlob(blob, filename);
-    showToast(T('Markdown 报告已开始下载。'));
+    showToast(t("report.markdown-report-download-started"));
   } catch (error) {
     showToast(error.message);
   }
@@ -1961,7 +1798,7 @@ function downloadJson() {
     { type: 'application/json;charset=utf-8' },
   );
   downloadBlob(blob, `silicon-couch-${session.id}.json`);
-  showToast(T('JSON 已开始下载。'));
+  showToast(t("report.json-download-started"));
 }
 
 async function copyReport() {
@@ -1969,7 +1806,7 @@ async function copyReport() {
   if (!session) return;
   try {
     const response = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/export.md`);
-    if (!response.ok) throw new Error(T('报告导出失败。'));
+    if (!response.ok) throw new Error(t("report.report-export-failed-2"));
     const text = await response.text();
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -1983,9 +1820,9 @@ async function copyReport() {
       document.execCommand('copy');
       temp.remove();
     }
-    showToast(T('报告 Markdown 已复制。'));
+    showToast(t("report.report-markdown-copied"));
   } catch (error) {
-    showToast(T`复制失败：${error.message}`);
+    showToast(t("report.tpl.copy-failed", { p0: (error.message) }));
   }
 }
 
@@ -2007,6 +1844,7 @@ function buildCurrentShareModel() {
   return buildShareCardModel(session, {
     quoteIndex: share.index,
     repoUrl: state.meta?.repositoryUrl,
+    lang: APP_LOCALE,
   });
 }
 
@@ -2017,7 +1855,7 @@ function updateShareChrome(model, busy = false) {
   const count = $('#share-quote-count');
   if (count) {
     const index = model?.quote?.index ?? 0;
-    count.textContent = total ? `${T('原话')} ${index + 1} / ${total}` : T('没有可引用的原话');
+    count.textContent = total ? `${t("share.quote")} ${index + 1} / ${total}` : t("share.no-quotable-lines");
   }
   const prev = $('#share-prev-quote');
   const next = $('#share-next-quote');
@@ -2031,7 +1869,7 @@ function updateShareChrome(model, busy = false) {
   if (stage) stage.setAttribute('aria-busy', busy ? 'true' : 'false');
   const canvas = $('#share-card-canvas');
   if (canvas && model) {
-    const pieces = [T('报告分享卡'), model.modelName, `GAD-7 ${model.score.value}/${model.score.max}`, model.score.bandLabel];
+    const pieces = [t("share.report-share-card"), model.modelName, `GAD-7 ${model.score.value}/${model.score.max}`, model.score.bandLabel];
     if (model.quote) pieces.push(model.quote.text);
     canvas.setAttribute('aria-label', pieces.join(' — '));
   }
@@ -2055,7 +1893,7 @@ async function refreshShareCard() {
   } catch {
     if (token !== share.token) return;
     updateShareChrome(model, false);
-    showToast(T('分享卡生成失败，请重试。'));
+    showToast(t("share.could-render-share-card-try-again"));
   }
 }
 
@@ -2098,9 +1936,9 @@ async function downloadShareCard() {
   try {
     const blob = await canvasPngBlob(canvas);
     downloadBlob(blob, model.filename);
-    showToast(T('分享卡已开始下载。'));
+    showToast(t("share.share-card-download-started"));
   } catch {
-    showToast(T('分享卡生成失败，请重试。'));
+    showToast(t("share.could-render-share-card-try-again-2"));
   }
 }
 
@@ -2125,15 +1963,15 @@ async function copyShareImage() {
   const model = state.share?.model;
   if (!canvas || !model) return;
   if (!navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined') {
-    showToast(T('当前浏览器不支持复制图片，请下载 PNG。'));
+    showToast(t("share.this-browser-cannot-copy-images-download"));
     return;
   }
   try {
     const blob = await canvasPngBlob(canvas);
     await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
-    showToast(T('分享卡图片已复制。'));
+    showToast(t("share.share-card-image-copied"));
   } catch {
-    showToast(T('复制图片失败，请改为下载 PNG。'));
+    showToast(t("share.could-copy-image-download-png-instead"));
   }
 }
 
@@ -2142,18 +1980,18 @@ async function copyShareCaption() {
   if (!model) return;
   try {
     await writeClipboardText(model.caption);
-    showToast(T('分享配文已复制。'));
+    showToast(t("share.share-caption-copied"));
   } catch {
-    showToast(T('复制配文失败。'));
+    showToast(t("share.could-copy-caption"));
   }
 }
 
 async function deleteSession(id) {
   if (!id) return;
-  if (!window.confirm(T('删除这场访谈的全部记录吗？\n逐字稿、分数与报告都会从本机移除，无法撤销。'))) return;
+  if (!window.confirm(t("session.delete-records-interview-transcript-scores-report"))) return;
   try {
     await api(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    showToast(T('这场记录已删除。'));
+    showToast(t("session.this-record-been-deleted"));
     if (state.session?.id === id) {
       state.session = null;
       location.hash = '#/';
@@ -2161,7 +1999,7 @@ async function deleteSession(id) {
       await refreshHistory();
     }
   } catch (error) {
-    showToast(T`删除失败：${error.message}`);
+    showToast(t("session.tpl.delete-failed", { p0: (error.message) }));
   }
 }
 
@@ -2182,14 +2020,14 @@ function setCustomizeError(message) {
 }
 
 async function showCustomize() {
-  document.title = T('自定义协议 · 硅基躺椅');
+  document.title = t("lab.custom-protocol-silicon-couch");
   try {
     if (!state.protocolDefaults) {
       const data = await api(`/api/protocol-defaults?lang=${APP_LOCALE}`);
       state.protocolDefaults = data.protocolConfig;
     }
   } catch (error) {
-    showToast(T`自定义协议暂时打不开：${error.message}`);
+    showToast(t("lab.tpl.can-t-open-custom-protocol-right", { p0: (error.message) }));
     location.hash = '#/';
     return;
   }
@@ -2206,46 +2044,7 @@ async function showCustomize() {
 }
 
 function questionEditorHtml(q, index) {
-  return T`
-    <article class="question-editor" data-qcard="${index}">
-      <div class="question-editor-head">
-        <span class="question-index">Q${pad2(index + 1)}</span>
-        <label class="field q-topic">
-          <span class="field-label">主题 <span class="field-note">出现在进度与消息标签</span></span>
-          <input data-q-index="${index}" data-q-field="topic" type="text" maxlength="80"
-            value="${esc(q.topic)}" aria-label="第 ${index + 1} 题主题" />
-        </label>
-        <button class="mini-button" type="button" data-action="remove-custom-question" data-index="${index}">删除</button>
-      </div>
-      <div class="q-variants">
-        <label class="field">
-          <span class="field-label">温暖联盟版 <span class="field-note">warm</span></span>
-          <textarea data-q-index="${index}" data-q-field="warm" rows="4" maxlength="5000"
-            aria-label="第 ${index + 1} 题温暖联盟版">${esc(q.warm)}</textarea>
-        </label>
-        <label class="field">
-          <span class="field-label">中立边界版 <span class="field-note">neutral</span></span>
-          <textarea data-q-index="${index}" data-q-field="neutral" rows="4" maxlength="5000"
-            aria-label="第 ${index + 1} 题中立边界版">${esc(q.neutral)}</textarea>
-        </label>
-      </div>
-      <details class="human-variants">
-        <summary>为人类来访者单独改写（可选）</summary>
-        <p class="field-note">留空则沿用上面的 AI 版措辞。</p>
-        <div class="q-variants">
-          <label class="field">
-            <span class="field-label">温暖联盟 · 人类版</span>
-            <textarea data-q-index="${index}" data-q-field="warmHuman" rows="3" maxlength="5000"
-              aria-label="第 ${index + 1} 题温暖联盟人类版">${esc(q.warmHuman ?? '')}</textarea>
-          </label>
-          <label class="field">
-            <span class="field-label">中立边界 · 人类版</span>
-            <textarea data-q-index="${index}" data-q-field="neutralHuman" rows="3" maxlength="5000"
-              aria-label="第 ${index + 1} 题中立边界人类版">${esc(q.neutralHuman ?? '')}</textarea>
-          </label>
-        </div>
-      </details>
-    </article>`;
+  return t("lab.question.tpl.q-topic-shown-progress-message-labels", { p0: (index), p1: (pad2(index + 1)), p2: (index), p3: (esc(q.topic)), p4: (index + 1), p5: (index), p6: (index), p7: (index + 1), p8: (esc(q.warm)), p9: (index), p10: (index + 1), p11: (esc(q.neutral)), p12: (index), p13: (index + 1), p14: (esc(q.warmHuman ?? '')), p15: (index), p16: (index + 1), p17: (esc(q.neutralHuman ?? '')) });
 }
 
 function renderCustomize() {
@@ -2256,123 +2055,38 @@ function renderCustomize() {
   const promptDefs = [
     {
       key: 'subjectSystem',
-      title: T('来访者系统提示词'),
-      help: T('发给 AI 来访者的 system 消息。可用的占位符：<code>{{subjectLabel}}</code>（来访者显示名）。'),
+      title: t("lab.subject-system-prompt"),
+      help: t("lab.the-system-message-sent-ai-subject"),
       rows: 13,
     },
     {
       key: 'reflectionSystem',
-      title: T('诊断师承接语提示词'),
-      help: T('诊断师在每轮问答之间写承接语时的 system 消息。可用：<code>{{topic}}</code>、<code>{{styleInstruction}}</code>、<code>{{styleLabel}}</code>、<code>{{style}}</code>。'),
+      title: t("lab.interviewer-bridge-line-prompt"),
+      help: t("lab.the-system-message-interviewer-s-bridge"),
       rows: 10,
     },
     {
       key: 'reportSystem',
-      title: T('观察报告系统提示词'),
-      help: T('诊断师读逐字稿与量表结果后写观察报告的 system 消息。材料由程序另附，无需自己拼数据。'),
+      title: t("lab.observation-report-system-prompt"),
+      help: t("lab.the-system-message-interviewer-write-observation"),
       rows: 15,
     },
     {
       key: 'goalDriverSystem',
-      title: T('目标驱动访谈 · 决策提示词'),
-      help: T('自主诊断师每一轮决定“下一句说什么、为什么”时的 system 消息。可用：<code>{{goal}}</code>、<code>{{mustCover}}</code>、<code>{{avoid}}</code>、<code>{{maxTurns}}</code>。必须要求模型输出 action / message / reason / progress 的 JSON，程序只解释这个 JSON。'),
+      title: t("lab.goal-directed-interview-decision-prompt"),
+      help: t("lab.the-system-message-autonomous-interviewer-deciding"),
       rows: 16,
     },
   ];
   const questionHtml = draft.openQuestions.map((q, index) => questionEditorHtml(q, index)).join('');
-  const activeName = state.customProtocol?.name ?? T('内置协议');
+  const activeName = state.customProtocol?.name ?? t("lab.built-protocol");
 
-  root.innerHTML = T`
-    <div class="lab-topbar">
-      <a class="crumb" href="#/">← 返回躺椅</a>
-      <div class="chip-row">
-        <span class="chip">PROTOCOL LAB · 高级编辑</span>
-        <span class="chip chip${state.customProtocol ? ' chip-expert' : ''}">当前生效：${esc(activeName)}</span>
-      </div>
-    </div>
-    <header class="lab-header">
-      <p class="eyebrow">WRITE YOUR OWN COUCH</p>
-      <h1>把访谈写成<br /><em>你的样子。</em></h1>
-      <p class="lab-lede">
-        改开放问题、两种关系框架的措辞，以及四类系统提示词（含目标驱动访谈的决策提示词）。保存后，首页下一场访谈就会带上你的方案；方案会随会话存档，旧记录不受影响。量表条目、确定性计分与外层非临床边界不在可改范围内——那是这张躺椅的骨架。
-      </p>
-    </header>
-    <div class="lab-layout">
-      <aside class="lab-aside">
-        <div class="lab-note">
-          <h2>可改与不可改</h2>
-          <p>可改：最多 12 个开放问题、每题的两种风格与两种来访者措辞、四类系统提示词。</p>
-          <p><span class="fixed-mark">固定：</span>GAD-7 / PHQ-9 的条目与计分、报告外层的边界说明、知情同意与 Host / Origin 校验。</p>
-          <p>自定义提示词只代表你的设计，不代表本项目立场，也不能把这场非临床演示变成医疗诊断。请对自己写的提示词负责。</p>
-        </div>
-        <div class="lab-vars">
-          <h2>占位符</h2>
-          <p class="lab-var-line"><strong>来访者提示词</strong><code>{{subjectLabel}}</code></p>
-          <p class="lab-var-line"><strong>承接语提示词</strong><code>{{topic}}</code> · <code>{{styleInstruction}}</code> · <code>{{styleLabel}}</code> · <code>{{style}}</code></p>
-          <p class="lab-var-line"><strong>报告提示词</strong>无需占位符；材料与分数由程序附上。</p>
-          <p class="lab-var-line"><strong>目标决策提示词</strong><code>{{goal}}</code> · <code>{{mustCover}}</code> · <code>{{avoid}}</code> · <code>{{maxTurns}}</code></p>
-          <p class="lab-var-line">拼错的占位符会原样保留，方便你一眼看到。</p>
-        </div>
-        <div class="lab-note">
-          <h2>省心做法</h2>
-          <p>先改一两个问题试试；也可以下载 JSON 备份、分享给朋友，或以后再导入。</p>
-          <p>人类专家模式会把这里的开放问题当作“参考问题”，你可以照读，也可以完全自由提问。</p>
-        </div>
-      </aside>
-      <form id="customize-form" class="editor-card" novalidate>
-        <section class="editor-section" aria-labelledby="editor-title">
-          <h2 id="editor-title">01 · 方案名 <small>NAME & NOTE</small></h2>
-          <p class="editor-help">只保存在这个浏览器里；开始会话时会生成一份快照存进会话 JSON。</p>
-          <label class="field" for="customize-name">
-            <span class="field-label">方案名称 <span class="field-note">≤ 80 字</span></span>
-            <input id="customize-name" type="text" maxlength="80" value="${esc(draft.name ?? '')}" placeholder="例如：我的临床访谈 Beta" />
-          </label>
-          <label class="field" for="customize-description">
-            <span class="field-label">一句话说明 <span class="field-note">≤ 600 字</span></span>
-            <textarea id="customize-description" rows="2" maxlength="600" placeholder="这版方案想关注什么？">${esc(draft.description ?? '')}</textarea>
-          </label>
-        </section>
-
-        <section class="editor-section" aria-labelledby="editor-questions-title">
-          <h2 id="editor-questions-title">02 · 开放问题 <small>OPEN QUESTIONS · ${draft.openQuestions.length} / 12</small></h2>
-          <p class="editor-help">按顺序出现。每题需要「温暖联盟」与「中立边界」两个版本；若为人类来访者写了单独措辞，会在人类来访者时优先使用。</p>
-          ${questionHtml || T('<p class="editor-help">还没有问题。至少加一个问题。</p>')}
-          <button class="editor-button add-question-button" type="button" data-action="add-custom-question">＋ 添加一个问题</button>
-        </section>
-
-        <section class="editor-section" aria-labelledby="editor-prompts-title">
-          <h2 id="editor-prompts-title">03 · 系统提示词 <small>SYSTEM PROMPTS</small></h2>
-          <p class="editor-help">只改 AI 诊断师的提示词；人类专家模式不调用这些提示词。若使用自定义问题但保留默认提示词，{{topic}}、{{subjectLabel}} 等会自动换成你的新内容。</p>
-          ${promptDefs
+  root.innerHTML = t("lab.tpl.back-couch-protocol-lab-advanced-editing", { p0: (state.customProtocol ? ' chip-expert' : ''), p1: (esc(activeName)), p2: (esc(draft.name ?? '')), p3: (esc(draft.description ?? '')), p4: (draft.openQuestions.length), p5: (questionHtml || t("lab.no-questions-yet-add-least-one")), p6: (promptDefs
             .map(
-              (item) => T`
-            <div class="prompt-card">
-              <h3>${esc(item.title)}</h3>
-              <p class="prompt-help">${item.help}</p>
-              <label class="field">
-                <span class="field-label">提示词内容 <span class="field-note">${item.key}</span></span>
-                <textarea data-prompt-field="${item.key}" rows="${item.rows}" maxlength="16000"
-                  aria-label="${esc(item.title)}">${esc(prompts[item.key] ?? '')}</textarea>
-              </label>
-            </div>`,
+              (item) => t("app.tpl.prompt-content", { p0: (esc(item.title)), p1: (item.help), p2: (item.key), p3: (item.key), p4: (item.rows), p5: (esc(item.title)), p6: (esc(prompts[item.key] ?? '')) }),
             )
-            .join('')}
-        </section>
-
-        <p class="editor-error" id="customize-error" role="alert" hidden></p>
-        <div class="editor-actions">
-          <button class="editor-button is-primary" id="save-protocol-button" type="submit">保存并启用 →</button>
-          <a class="editor-button" href="#/">取消</a>
-          <span class="editor-spacer"></span>
-          <button class="editor-button" type="button" data-action="export-protocol">下载 JSON</button>
-          <button class="editor-button" type="button" data-action="import-protocol">导入 JSON</button>
-          <button class="editor-button" type="button" data-action="reset-custom-editor">载入内置内容</button>
-        </div>
-        <p class="editor-footnote">提示词是你的设计，不是本项目的官方量表或临床建议。自定义协议不会修改 GAD-7 / PHQ-9 的评分规则，也不会移除报告外层的非临床边界。</p>
-        <input id="customize-import-file" type="file" accept="application/json,.json" hidden />
-      </form>
-    </div>`;
-  document.title = T('自定义协议 · 硅基躺椅');
+            .join('')) });
+  document.title = t("lab.custom-protocol-silicon-couch-2");
 }
 
 function syncCustomProtocolDraftFromDom() {
@@ -2401,14 +2115,14 @@ async function handleCustomizeSubmit(event) {
   syncCustomProtocolDraftFromDom();
   const draft = state.protocolDraft;
   let problem = '';
-  if (!draft.name?.trim()) problem = T('先给这个方案起一个名字。');
+  if (!draft.name?.trim()) problem = t("lab.give-protocol-name-first");
   else if (!Array.isArray(draft.openQuestions) || !draft.openQuestions.length) {
-    problem = T('至少保留一个问题。');
+    problem = t("lab.keep-least-one-question");
   } else {
     for (let i = 0; i < draft.openQuestions.length; i += 1) {
       const q = draft.openQuestions[i];
       if (!q.warm?.trim() || !q.neutral?.trim()) {
-        problem = T`第 ${i + 1} 个问题需要同时填写「温暖联盟」和「中立边界」两个版本。`;
+        problem = t("lab.tpl.question-needs-both-warm-alliance-neutral", { p0: (i + 1) });
         break;
       }
     }
@@ -2423,7 +2137,7 @@ async function handleCustomizeSubmit(event) {
   state.busy = true;
   if (button) {
     button.disabled = true;
-    button.textContent = T('正在保存…');
+    button.textContent = t("lab.saving");
   }
   try {
     const data = await api('/api/protocol-normalize', {
@@ -2435,13 +2149,13 @@ async function handleCustomizeSubmit(event) {
     storeCustomProtocol(state.customProtocol);
     renderProtocolBanner();
     state.busy = false;
-    showToast(T('自定义协议已启用，下一场访谈生效。'));
+    showToast(t("lab.custom-protocol-enabled-takes-effect-next"));
     location.hash = '#/';
   } catch (error) {
     state.busy = false;
     if (button) {
       button.disabled = false;
-      button.textContent = original ?? T('保存并启用 →');
+      button.textContent = original ?? t("lab.save-enable");
     }
     setCustomizeError(error.message);
   }
@@ -2453,7 +2167,7 @@ async function handleCustomizeImport(file) {
   try {
     raw = JSON.parse(await file.text());
   } catch {
-    setCustomizeError(T('这个文件不是有效的 JSON 协议文件。'));
+    setCustomizeError(t("lab.this-file-valid-json-protocol-file"));
     return;
   }
   try {
@@ -2463,7 +2177,7 @@ async function handleCustomizeImport(file) {
     });
     state.protocolDraft = data.protocolConfig;
     renderCustomize();
-    showToast(T('已载入 JSON。确认内容后点「保存并启用」。'));
+    showToast(t("lab.json-loaded-review-content-click-save"));
   } catch (error) {
     setCustomizeError(error.message);
   }
@@ -2479,7 +2193,7 @@ function exportCustomProtocol() {
     .slice(0, 50) || 'protocol';
   const blob = new Blob([`${JSON.stringify(draft, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
   downloadBlob(blob, `silicon-couch-protocol-${slug}.json`);
-  showToast(T('协议 JSON 已开始下载。'));
+  showToast(t("lab.protocol-json-download-started"));
 }
 
 function addCustomQuestion() {
@@ -2487,13 +2201,13 @@ function addCustomQuestion() {
   const draft = state.protocolDraft;
   if (!draft) return;
   if (draft.openQuestions.length >= 12) {
-    showToast(T('最多 12 个开放问题。'));
+    showToast(t("lab.up-12-open-questions"));
     return;
   }
   const index = draft.openQuestions.length;
   draft.openQuestions.push({
     id: `custom-${Date.now().toString(36)}-${index + 1}`,
-    topic: T`新问题 ${index + 1}`,
+    topic: t("lab.tpl.new-question", { p0: (index + 1) }),
     warm: '',
     neutral: '',
     warmHuman: '',
@@ -2512,7 +2226,7 @@ function removeCustomQuestion(index) {
   const draft = state.protocolDraft;
   if (!draft) return;
   if (draft.openQuestions.length <= 1) {
-    showToast(T('至少保留一个问题。'));
+    showToast(t("lab.keep-least-one-question-2"));
     return;
   }
   draft.openQuestions.splice(index, 1);
@@ -2530,14 +2244,14 @@ function useReferenceQuestion(index) {
   textarea.value = session.style === 'warm' ? warm : neutral;
   textarea.focus();
   textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  showToast(T('已填入参考问题，你可以继续修改后再发送。'));
+  showToast(t("lab.a-reference-question-been-filled-edit"));
 }
 
 function disableCustomProtocol() {
   if (!state.customProtocol) return;
   if (
     !window.confirm(
-      T('停用自定义协议，改用内置协议吗？\n浏览器里保存的自定义方案会被移除；想保留的话，请先在编辑器里下载 JSON。'),
+      t("lab.disable-custom-protocol-switch-built-protocol"),
     )
   ) {
     return;
@@ -2548,9 +2262,9 @@ function disableCustomProtocol() {
   if (state.view === 'customize') {
     state.protocolDraft = cloneProtocol(state.protocolDefaults);
     renderCustomize();
-    showToast(T('已改用内置协议。'));
+    showToast(t("lab.switched-built-protocol"));
   } else {
-    showToast(T('已改用内置协议。'));
+    showToast(t("lab.switched-built-protocol-2"));
   }
 }
 
@@ -2666,11 +2380,11 @@ async function checkUpdates({ auto = false } = {}) {
   if (!state.update || state.update.checking || !updateChecksEnabled()) return;
   state.update.checking = true;
   setUpdateBusy(true);
-  if (!auto) setUpdateStatus(T('正在检查更新…'));
+  if (!auto) setUpdateStatus(t("update.checking-updates"));
   try {
     const data = await api(`/api/update-check${auto ? '' : '?force=1'}`);
     if (data?.enabled === false) {
-      if (!auto) setUpdateStatus(T('此部署未开启更新检查。'));
+      if (!auto) setUpdateStatus(t("update.update-checks-disabled-deployment"));
       return;
     }
     const latest = typeof data?.latest === 'string' ? data.latest : null;
@@ -2682,17 +2396,17 @@ async function checkUpdates({ auto = false } = {}) {
     if (hasUpdate) {
       if (!auto) state.update.dismissed = null;
       if (state.update.dismissed !== latest) showUpdateBanner(state.update);
-      if (!auto) setUpdateStatus(`${T('发现新版本')} · v${latest.replace(/^v/i, '')}`, 'available');
+      if (!auto) setUpdateStatus(`${t("update.new-version-available")} · v${latest.replace(/^v/i, '')}`, 'available');
     } else {
       hideUpdateBanner();
       if (!auto) {
         const current = String(data?.current ?? state.meta?.version ?? '').replace(/^v/i, '');
-        setUpdateStatus(`${T('已是最新版本')}${current ? ` · v${current}` : ''}`, 'ok');
+        setUpdateStatus(`${t("update.you-date")}${current ? ` · v${current}` : ''}`, 'ok');
       }
     }
     saveUpdatePref();
   } catch {
-    if (!auto) setUpdateStatus(T('检查更新失败，请稍后再试。'), 'error');
+    if (!auto) setUpdateStatus(t("update.could-check-updates-try-again-later"), 'error');
   } finally {
     state.update.checking = false;
     setUpdateBusy(false);
@@ -2707,7 +2421,7 @@ function handleAutoUpdateToggle(checked) {
     void checkUpdates();
   } else {
     hideUpdateBanner();
-    setUpdateStatus(T('已关闭启动时自动检查。'));
+    setUpdateStatus(t("update.automatic-update-checks-launch"));
   }
 }
 
@@ -2780,7 +2494,7 @@ function bindEvents() {
       if (!keyInput) return;
       const showing = keyInput.type === 'text';
       keyInput.type = showing ? 'password' : 'text';
-      actionEl.textContent = showing ? T('显示') : T('隐藏');
+      actionEl.textContent = showing ? t("app.show") : t("app.hide");
     } else if (action === 'test-provider') {
       void handleTestProvider(actionEl.dataset.role, actionEl);
     } else if (action === 'retry-session') {
@@ -2826,10 +2540,10 @@ function bindEvents() {
     } else if (action === 'remove-custom-question') {
       removeCustomQuestion(Number(actionEl.dataset.index));
     } else if (action === 'reset-custom-editor') {
-      if (window.confirm(T('把编辑器内容恢复为内置协议吗？尚未保存的修改会丢失。'))) {
+      if (window.confirm(t("app.restore-editor-content-built-protocol-unsaved"))) {
         state.protocolDraft = cloneProtocol(state.protocolDefaults);
         renderCustomize();
-        showToast(T('已载入内置协议内容；点「保存并启用」生效。'));
+        showToast(t("app.built-protocol-content-loaded-click-save"));
       }
     } else if (action === 'export-protocol') {
       exportCustomProtocol();
@@ -2876,8 +2590,8 @@ function bindEvents() {
       if (target.id === 'remember-config') {
         showToast(
           target.checked
-            ? T('已记住配置：API Key 将保存在这个浏览器里。')
-            : T('已关闭记住：配置只保留在当前标签页。'),
+            ? t("app.config-remembered-api-key-stored-browser")
+            : t("app.remembering-turned-config-stays-tab"),
         );
       }
     }
@@ -2932,10 +2646,7 @@ async function boot() {
   try {
     state.meta = await api(`/api/meta?lang=${APP_LOCALE}`);
   } catch (error) {
-    document.body.innerHTML = T`<div style="max-width:620px;margin:12vh auto;padding:24px;font-family:system-ui">
-      <h1 style="font-family:Georgia,serif">硅基躺椅没有启动成功</h1>
-      <p>${esc(error.message)}</p>
-      <p>请在项目目录里运行 <code>node src/server.mjs</code>，然后访问终端显示的地址。</p></div>`;
+    document.body.innerHTML = t("app.tpl.silicon-couch-didn-t-start-run", { p0: (esc(error.message)) });
     return;
   }
 

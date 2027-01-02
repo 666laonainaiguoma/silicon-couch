@@ -1,6 +1,6 @@
 # 访谈协议 · PsAIch‑Lite
 
-> 版本 0.7.0 文档。协议默认值在 [`src/protocols.mjs`](../src/protocols.mjs) 与 [`src/engine.mjs`](../src/engine.mjs)；本文档解释设计意图与读法。自 v0.3 起，开放问题与 AI 提示词可按会话自定义；自 v0.4 起 AI 诊断师可以做目标驱动的自主访谈；自 v0.5 起有完整英文版；自 v0.6 起报告可生成分享卡；自 v0.7 起有轻量更新提示。量表条目与计分始终固定。
+> 版本 0.8.0 文档。协议默认值在 [`src/protocols.mjs`](../src/protocols.mjs) 与 [`src/engine.mjs`](../src/engine.mjs)；本文档解释设计意图与读法。自 v0.3 起，开放问题与 AI 提示词可按会话自定义；自 v0.4 起 AI 诊断师可以做目标驱动的自主访谈；自 v0.5 起有完整英文版；自 v0.6 起报告可生成分享卡；自 v0.7 起有轻量更新提示；自 v0.8 起界面文案使用键值式 zh / en 语言包，并支持用另一种界面语言查看历史会话。量表条目与计分始终固定。
 
 ## 这到底是什么
 
@@ -25,7 +25,7 @@ AI 诊断师可以收到一个**探索目标**，代替固定的六问。首页�
 
 ## 英文版（v0.5）
 
-- 页面 `/en` 是完整英文界面（顶栏 `中文 / EN` 切换）；中文仍在 `/`。会话保存 `lang`，旧的 v0.5 之前会话按 `zh` 读取；不同语言的会话链接会被前端带到对应语言的页面。
+- 页面 `/en` 是完整英文界面（顶栏 `中文 / EN` 切换）；中文仍在 `/`。会话保存 `lang`，旧会话（无 `lang` 或 v0.5 之前）按 `zh` 读取。自 v0.8 起**不再**因会话语言不同而强制跳转：可以在任一种界面语言下查看历史会话，界面标签按查看语言显示，问答、报告、逐字稿与分享卡原话保留原文并标注「原文为中文 / 英文」，不做机器翻译。措辞与术语见 [GLOSSARY.md](GLOSSARY.md) 与 [I18N.md](I18N.md)。
 - 英文默认使用自己的六问、四种风格措辞（warm / neutral；AI / human）和四份系统提示词（`src/locales/en.mjs`）。这些仍可通过 Protocol Lab 自定义并随会话快照；自定义内容不会被自动翻译。
 - 英文 GAD‑7 / PHQ‑9 使用原版英文条目与频率标签；AI 时间框架是 `the recent period (for example, in recent interactions with the user)`，人类为 `the past two weeks`。英文的 N/A 回答（`Not applicable`、`N/A`、`can't answer`、`unable to rate` 等）与 `two points` 等英文数字写法也被解析；其余计分与参考带逻辑相同。
 - 英文评分摘要、量表卡、报告标题 / `## Goal coverage review` / `## Boundary note`、转写者标签和逐字稿段落都使用英文；中文版的行为不变。

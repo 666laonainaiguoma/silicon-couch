@@ -25,6 +25,13 @@ fonts. This policy describes what the app does with data on the computer where i
   where it is under your control. The QR code encodes this repository's public URL (or the
   `COUCH_REPO_URL` configured by the operator) and is generated locally; no online QR service or
   URL shortener is contacted.
+- **Language and cross-language viewing.** Each session stores a `lang` field (`zh` or `en`) so
+  the app knows the language of the transcript. Old sessions without `lang` are read as Chinese.
+  Since v0.8, a session can be opened in either interface language: interface labels are shown in
+  the viewing language, while the title, questions, answers, transcript, report and share-card
+  quote stay in their original language. The app does **not** call a translation service, send
+  content anywhere for translation, or rewrite the stored text. The original-language notice is
+  generated locally.
 - **Update preferences.** The footer's update notice stores `auto`, `lastCheckedAt`, `latest`,
   `hasUpdate`, `releaseUrl` and `dismissed` under `localStorage['silicon-couch.update.v1']`. These
   fields are not written into session JSON or exported reports.

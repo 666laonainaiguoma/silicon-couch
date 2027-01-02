@@ -240,6 +240,7 @@ export function getProtocolInfo(lang = 'zh') {
       blurb: s.blurb,
       itemCount: s.items.length,
       maxScore: s.items.length * 3,
+      items: s.items.map(({ id, text }) => ({ id, text })),
       bands: s.bands,
       humanNote: s.humanNote,
       citation: s.citation,

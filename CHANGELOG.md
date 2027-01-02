@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.0 — 2027-01-02
+
+### Added
+
+- **Keyed language packs.** UI copy now lives in [`public/locales/zh.mjs`](public/locales/zh.mjs) and [`public/locales/en.mjs`](public/locales/en.mjs) (343 keys each) and is read through `t('key')` / `t('key', { name: value })`. Placeholders use `{{name}}`; missing keys fall back to Chinese with a console warning. The Chinese-source lookup dictionary (`EN_STRINGS` / `EN_TEMPLATES`) and the `T\`...\`` tagged-template API are removed. README, `docs/I18N.md` and the catalogs are the reference.
+- **Full migration of the browser UI.** All 290 `T()` call sites (219 simple strings + 71 tagged templates) across home, session, report, share card, Protocol Lab and update notices were migrated. Share-card copy left `public/share-card.mjs`; quote-picking keywords and punctuation rules moved to [`public/share-card-heuristics.mjs`](public/share-card-heuristics.mjs) as non-UI linguistic data. `getProtocolInfo(lang).scales[]` now exposes localized `items: [{ id, text }]`.
+- **i18n coverage gate.** New [`scripts/i18n-check.mjs`](scripts/i18n-check.mjs) (`npm run i18n:check`, run by `npm test` and CI) fails when: zh/en key sets or `{{placeholder}}` sets differ, a value is empty, a `t()` key (or key-like literal) is missing from either pack, a UI source file contains raw Chinese copy or legacy `T()` / dictionary references, `index.en.html` contains Chinese outside the language switch, the two static shells' element ids differ, or visible English copy violates the core glossary terms. A deliberate untranslated string was added to `app.js` during development and made the check exit 1; the command and restore are recorded in [docs/I18N.md](docs/I18N.md).
+- **English terminology glossary.** New [docs/GLOSSARY.md](docs/GLOSSARY.md) fixes the visible-English terms (interviewer, subject, Warm alliance, Neutral boundary, non-clinical observation, role-play self-report, human reference band, …), notes the internal identifiers that keep `examiner`, and lists the copy style rules and review scope.
+- **Cross-language viewing of saved sessions.** Opening a session in the other interface language no longer redirects to the session's language. `APP_LOCALE` drives frame labels (buttons, sections, scale names, reference bands, items) while the session title, questions, answers, transcript and report body stay in the original language. The report and session pages show an original-language banner; the transcript summary, history cards and share cards add “Originally in Chinese / 原文为中文” notes. The language switch keeps the current session/report hash. Old sessions without `lang` are treated as Chinese.
+- **Cross-language share cards.** Card labels (eyebrow, kind, relational style, GAD-7 title, band, CTA, footer) follow the viewing language; the verbatim quote, custom topic and report-derived text are never translated. Attribution and caption note the original language. Built-in topics follow the viewing language; custom topics stay verbatim.
+- **Tests.** 10 new tests (97 total): 6 i18n-architecture tests (real coverage check, missing-key / placeholder-mismatch / terminology / raw-copy failure paths, English shell and id parity, interpolation + explicit language + literal-placeholder protection, localized protocol items, `lang` persistence and legacy default) and 4 cross-language share-card tests. The update-check tests now use a per-process temp directory so parallel test files cannot remove each other's fixture directory.
+
+### Changed
+
+- `README`, `README.en`, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/SHARE_CARD.md](docs/SHARE_CARD.md) and [docs/PRIVACY.md](docs/PRIVACY.md) document the keyed catalogs, coverage gate and cross-language behavior.
+- Version **0.8.0**. The v0.8.0 installer is **unsigned**; signing status is tracked in [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
+
+### Known boundary
+
+- The static HTML shells (`index.html` / `index.en.html`: home navigation, intake form, dialogs) are still maintained as two static files rather than keys in the language packs. The coverage gate guards them (no Chinese in the English shell, identical element ids), but keying them would need server-side templating or a build step and is left as follow-up work. See [docs/I18N.md](docs/I18N.md).
+
 ## 0.7.0 — 2027-01-02
 
 ### Added

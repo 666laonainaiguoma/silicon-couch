@@ -17,7 +17,13 @@ import { createAppServer } from '../src/server.mjs';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
-const TEST_TMP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.test-tmp');
+// Use a per-process directory: other test files also use .test-tmp and may clean
+// it up while this file is creating its own case directories.
+const TEST_TMP_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  `.test-tmp-updates-${process.pid}`,
+);
 
 function release(overrides = {}) {
   return {

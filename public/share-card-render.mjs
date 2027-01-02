@@ -410,13 +410,13 @@ function drawBrandMark(ctx, x, y) {
 
 function drawHeader(ctx, model) {
   drawBrandMark(ctx, LAYOUT.left, 55);
-  drawText(ctx, model.copy.brandName, 130, 82, {
+  drawText(ctx, model.brandName, 130, 82, {
     size: 31,
     weight: 800,
     family: 'serif',
     color: C.ink,
   });
-  drawText(ctx, model.copy.brandLatin, 131, 105, {
+  drawText(ctx, model.brandLatin, 131, 105, {
     size: 11,
     weight: 700,
     color: C.inkSoft,
@@ -610,7 +610,7 @@ function drawQuote(ctx, model) {
   const quote = model.quote;
   ctx.fillStyle = C.accent;
   ctx.fillRect(LAYOUT.left, LAYOUT.quoteKickerBaseline - 12, 9, 9);
-  drawFittedLine(ctx, quote ? quote.kicker : model.copy.quoteFallback, LAYOUT.left + 18, LAYOUT.quoteKickerBaseline, {
+  drawFittedLine(ctx, quote ? quote.kicker : model.quoteFallback, LAYOUT.left + 18, LAYOUT.quoteKickerBaseline, {
     maxWidth: LAYOUT.right - LAYOUT.left - 18,
     sizes: [20, 19, 18, 17, 16, 15],
     weight: 700,

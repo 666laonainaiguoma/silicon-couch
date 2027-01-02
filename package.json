@@ -1,6 +1,6 @@
 {
   "name": "silicon-couch",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Silicon Couch — a provider-agnostic, non-clinical psychometric interview bench for AI agents and carbon-based lifeforms.",
   "type": "module",
   "main": "desktop/main.mjs",
@@ -22,6 +22,7 @@
     "start": "node src/server.mjs",
     "dev": "node --watch src/server.mjs",
     "test": "node --test",
+    "i18n:check": "node scripts/i18n-check.mjs",
     "demo": "node scripts/demo.mjs",
     "desktop": "electron desktop/main.mjs",
     "build:win": "electron-builder --win nsis --x64",
