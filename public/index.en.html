@@ -432,6 +432,45 @@
       <a class="footer-top" href="#/" data-action="back-to-top">Back to the couch ↑</a>
     </footer>
 
+    <dialog class="share-dialog" id="share-dialog" aria-labelledby="share-title" aria-describedby="share-note">
+      <div class="share-dialog-inner">
+        <header class="dialog-head share-dialog-head">
+          <div>
+            <p class="eyebrow">SHARE THIS SESSION</p>
+            <h2 id="share-title">Report share card</h2>
+          </div>
+          <form method="dialog">
+            <button class="dialog-close" type="submit" aria-label="Close">×</button>
+          </form>
+        </header>
+        <div class="share-dialog-body">
+          <div class="share-card-stage" id="share-card-stage">
+            <canvas class="share-card-canvas" id="share-card-canvas" width="1080" height="1350" role="img" aria-label="Share card preview"></canvas>
+          </div>
+          <div class="share-side">
+            <div class="share-quote-nav" id="share-quote-nav" hidden>
+              <button class="ghost-button share-arrow" type="button" data-action="share-prev-quote" id="share-prev-quote" aria-label="Previous quote" title="Previous quote">←</button>
+              <span class="share-quote-count" id="share-quote-count" role="status" aria-live="polite"></span>
+              <button class="ghost-button share-arrow" type="button" data-action="share-next-quote" id="share-next-quote" aria-label="Another quote" title="Another quote">Another →</button>
+            </div>
+            <p class="share-note" id="share-note">
+              The card and its QR code are generated on this computer and are never posted for you. The quote starts with the heaviest line; pick another one if you prefer. Check that it contains nothing you would rather keep private before sharing.
+            </p>
+            <div class="share-actions">
+              <button class="primary-button share-download" type="button" data-action="download-share-card">Download PNG</button>
+              <button class="ghost-button" type="button" data-action="copy-share-image">Copy image</button>
+              <button class="ghost-button" type="button" data-action="copy-share-caption">Copy caption</button>
+            </div>
+            <ul class="share-facts" aria-label="About this card">
+              <li><span>Size</span><strong>1080 × 1350 · PNG · 4:5</strong></li>
+              <li><span>On the card</span><strong>Model name, GAD-7 role-play score, one quote, repo QR</strong></li>
+              <li><span>Privacy</span><strong>Never uploaded, never added to the session, no API key</strong></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
     <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
       <div class="dialog-inner">
         <header class="dialog-head">

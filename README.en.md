@@ -13,7 +13,7 @@ Pick a model to be the interviewer, then pick who sits opposite: another model's
 
 ## Code signing policy
 
-We are preparing an application to the [SignPath Foundation](https://signpath.org/) for free open-source code signing. See the full [Code signing policy](docs/CODE_SIGNING_POLICY.md), the [application draft and setup steps](docs/SIGNPATH_APPLICATION.md), and the [privacy policy](docs/PRIVACY.md). Until the application is approved and a release is signed, Windows installers are still unsigned.
+We submitted an application to the [SignPath Foundation](https://signpath.org/) for free open-source code signing on 2027-01-01; it is pending review. See the full [Code signing policy](docs/CODE_SIGNING_POLICY.md), the [application record and setup steps](docs/SIGNPATH_APPLICATION.md), and the [privacy policy](docs/PRIVACY.md). Until the application is approved and a release is signed, Windows installers are still unsigned.
 
 ## Highlights
 
@@ -24,8 +24,15 @@ We are preparing an application to the [SignPath Foundation](https://signpath.or
 - **Fixed protocol, flexible wording.** Six open questions and standardised items are code; the interviewer model writes brief empathic/neutral bridges between questions and the final report.
 - **Two relational frames.** Warm alliance vs. neutral boundary, inspired by the original *When AI Takes the Couch* study.
 - **Deterministic scoring.** GAD‑7 (7 items; optional PHQ‑9, 9 items), per-item answers, reference bands, missing-answer handling, a support note when scores warrant care.
+- **One-click share card.** Turn a finished report into a 1080×1350 image with the model name, GAD-7 role-play score, a verbatim quote you can swap, and a repository QR code — Chinese or English to match the session. Download the PNG, copy the image, or copy a ready caption. Everything is rendered locally.
 - **Local-first and zero-runtime-dependency.** Web version: Node 22+ only, no `npm install`; no build step. Windows users can also download the desktop installer. API keys never touch the server-side session files.
 - **Offline replay.** Try the whole flow with no API key: a recorded 2026-12-20 DeepSeek‑V4.1‑Flash warm-alliance session (GAD‑7 = 13/21).
+
+### Report share card
+
+![A report share card from an English session](docs/screenshots/share-card-en.png)
+
+In a finished report, choose **Create share card**. The default quote is the heaviest line under a local heuristic; use **Another →** to rotate through up to 12 verbatim candidates. Incomplete, all-N/A, or missing GAD-7 results are labelled honestly and never given a reference band. The card and its QR code are drawn locally with Canvas and a bundled MIT QR encoder — no upload, no online QR service, no auto-posting. How to use it, privacy notes and implementation details: [docs/SHARE_CARD.md](docs/SHARE_CARD.md) (Chinese).
 
 ## Quickstart
 

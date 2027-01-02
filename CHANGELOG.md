@@ -1,13 +1,30 @@
 # Changelog
 
-## Unreleased — SignPath Foundation signing preparation (2027-01-01)
+## 0.6.0 — 2027-01-02
 
 ### Added
 
-- [SignPath Foundation application draft](docs/SIGNPATH_APPLICATION.md), field-by-field form answers, a pre-submit checklist, and post-approval setup steps. **Not submitted yet; no signature is active.**
+- **Report share card.** Every finished report has a **生成分享卡 / Create share card** button. It opens a preview of a 1080×1350 (4:5) PNG rendered entirely in the browser: the subject/model name, interviewer and style, GAD-7 role-play score with its human reference band, one verbatim quote, and a QR code pointing to the repository. [docs/SHARE_CARD.md](docs/SHARE_CARD.md).
+- **Quote picker.** Up to 12 candidate sentences are taken only from a subject's open-question answers (`kind: 'interview-answer'`), never from scale answers or the interviewer's text. A local heuristic ranks emotional/theme words, contrast/metaphor patterns, sentence position and length; selection prefers at most two per answer for variety and fills remaining slots when there are fewer than 12. **换一句 → / Another →** and **←** cycle through them. Goal-directed and expert sessions show the preceding question as context. There is no extra model call and no rewriting: every candidate is a verbatim sentence, with an ellipsis only if an extreme candidate cannot fit the canvas.
+- **Bilingual and accessible.** Cards follow `session.lang`: Chinese sessions get Chinese cards, English sessions get English cards; the dialog follows `/en`. The canvas has an `aria-label` summary, the quote controls are labelled, and the modal closes with Escape or a backdrop click.
+- **Share actions.** **下载 PNG / Download PNG** (`silicon-couch-share-<model>-<YYYY-MM-DD>.png`), **复制图片 / Copy image**, and **复制配文 / Copy caption** (model, GAD-7 score, current quote, non-clinical note and repository URL). Unsupported clipboard-image paths fall back to a clear toast telling the user to download the PNG.
+- **Local QR only.** `qrcode-generator` 2.0.4 (MIT) is vendored in `public/vendor/` with its license and drawn on the Canvas. The QR encodes `state.meta.repositoryUrl` (default repository, `COUCH_REPO_URL` override); there is no online QR service, short link, scan counter or session identifier in the URL.
+- **Honest GAD-7 states.** Complete results show total, reference band and gauge marker. Partial results show the earned total plus “作答不完整 / Incomplete”, a dimmed gauge and no reference-band marker. All-N/A shows `— / 不适用`; a missing GAD-7 shows `— / 未施测`. The card always states that this is a role-play self-report, not a diagnosis.
+- **Tests.** 11 new tests (75 total): sentence splitting, verbatim candidate filtering/ranking, goal-mode question context, Chinese and English card models (the English card contains no Chinese), quote-index wrapping, incomplete/all-N/A/missing GAD-7, human subject and custom labels, demo suffix handling, URL/filename normalization, and the QR matrix/finder pattern. CI now syntax-checks the new browser modules.
+- **Docs.** New [docs/SHARE_CARD.md](docs/SHARE_CARD.md); README/README.en share-card sections and screenshots (`docs/screenshots/share-card.png`, `share-card-en.png`); [privacy policy](docs/PRIVACY.md) and [architecture](docs/ARCHITECTURE.md) updated.
+
+### Fixed
+
+- **English mobile header overflow.** The site navigation now wraps below the brand on narrow screens instead of forcing a 506px page on a 390px viewport; the English report page fits without horizontal scrolling.
+
+### SignPath Foundation signing preparation (2027-01-01)
+
+The SignPath Foundation application was **submitted on 2027-01-01 and is pending review**. No signature is active; the v0.6.0 installer is still unsigned. The manual signing workflow stays manual until approval.
+
+- [SignPath Foundation application record](docs/SIGNPATH_APPLICATION.md) with the prepared form answers, checklist and post-approval setup steps.
 - [Code signing policy](docs/CODE_SIGNING_POLICY.md) and [privacy policy](docs/PRIVACY.md), linked from both READMEs as required by the SignPath Foundation terms.
 - Two metadata-restricted SignPath artifact configurations: [`.signpath/app-exe.xml`](.signpath/app-exe.xml) and [`.signpath/installer.xml`](.signpath/installer.xml). They enforce ProductName, ProductVersion and FileVersion for `SiliconCouch.exe` and the NSIS installer.
-- Manual GitHub Actions workflow [`.github/workflows/sign-windows.yml`](.github/workflows/sign-windows.yml): builds and tests on a GitHub-hosted Windows runner, signs the app executable first, packs it into the installer with `electron-builder --prepackaged`, signs the installer second, verifies both Authenticode signatures, writes `SHA256SUMS.txt`, uploads the signed artifact, and can optionally attach it to a release. It stays off until a tag is manually dispatched; after SignPath approval, uncomment the `v*` tag trigger.
+- Manual GitHub Actions workflow [`.github/workflows/sign-windows.yml`](.github/workflows/sign-windows.yml): builds and tests on a GitHub-hosted Windows runner, signs the app executable first, packs it into the installer with `electron-builder --prepackaged`, signs the installer second, verifies both Authenticode signatures, writes `SHA256SUMS.txt`, uploads the signed artifact, and can optionally attach it to a release. It waits for a manual dispatch and for SignPath secrets/variables; after approval, uncomment the `v*` tag trigger.
 
 ## 0.5.0 — 2026-12-31
 

@@ -1,19 +1,22 @@
-# SignPath Foundation application — prepared draft
+# SignPath Foundation application — submitted record
 
-Status: **prepared, not submitted**. Do not click submit until the personal fields are filled in
-and the pre-submit checklist below is complete.
+Status: **submitted to SignPath Foundation on 2027-01-01; pending review.** The application has
+not been approved and no signature is active. The maintainer submitted the form at
+<https://signpath.org/apply>; the legal name, email, final reputation wording and agreement ticks
+were entered on the form and are intentionally not reproduced in this repository. The prepared
+answers below are kept as a record.
 
 Application page: <https://signpath.org/apply> · Terms: <https://signpath.org/terms.html>
 
-> **Read first — reputation.** SignPath Foundation says it needs “a certain verifiable
-> reputation” and may reject young projects. As of 2027-01-01, the repository has **1 star,
-> 0 forks and 0 public issues** and is only about two weeks old. The project is otherwise a
+> **Reputation risk.** SignPath Foundation says it needs “a certain verifiable reputation” and
+> may reject young projects. At preparation time (2027-01-01), the repository had **1 star,
+> 0 forks and 0 public issues** and was only about two weeks old. The project is otherwise a
 > clean fit (MIT, public, actively released v0.2.0–v0.5.0, real Windows installer, privacy-first).
-> Submitting now is allowed but may be rejected for low reputation. A sensible sequence is to
-> collect more downloads/stars/feedback first, then apply; if rejected, reply with the usage
-> evidence and ask for a re-review.
+> The application was submitted anyway; it may be rejected for low reputation. If SignPath
+> replies with a rejection or asks for more evidence, answer with real download/star/feedback
+> evidence and ask for a re-review. Do not invent metrics.
 
-## Copy-paste form answers
+## Prepared form answers (record)
 
 The form is filled in at <https://signpath.org/apply>. Field names below follow the form as
 seen in late 2026; if a field has changed, choose the closest option.
@@ -33,8 +36,8 @@ seen in late 2026; if a field has changed, choose the closest option.
 | Download URL | `https://github.com/666laonainaiguoma/silicon-couch/releases/latest` |
 | Privacy policy URL | `https://github.com/666laonainaiguoma/silicon-couch/blob/main/docs/PRIVACY.md` |
 | Code signing policy URL | `https://github.com/666laonainaiguoma/silicon-couch/blob/main/docs/CODE_SIGNING_POLICY.md` |
-| First name / last name | **[YOUR LEGAL FIRST NAME] / [YOUR LEGAL LAST NAME]** |
-| Email | **[YOUR EMAIL]** |
+| First name / last name | *(entered on the submitted form; not stored here)* |
+| Email | *(entered on the submitted form; not stored here)* |
 | How did you hear about SignPath Foundation? | `Web search / open-source Windows signing guides` |
 
 ### Project description
@@ -51,14 +54,16 @@ seen in late 2026; if a field has changed, choose the closest option.
 
 > Public GitHub repository since 2026-12-20 with five tagged releases (v0.2.0–v0.5.0),
 > a Windows NSIS installer, 64 automated tests, GitHub Actions CI on Node 22/24/26 and a
-> reproducible build. Current public metrics: **[add current star/fork/download counts and any
-> feedback, posts or coverage]**. This is a small, early project; we are applying in order to
-> sign future Windows releases and would be glad to provide more usage evidence if needed.
+> reproducible build. At preparation time the public repository had 1 star and no forks or
+> public issues; the maintainer supplied the final reputation and usage wording on the form.
+> This is a small, early project; the application was made in order to sign future Windows
+> releases, and more usage evidence can be provided if needed.
 
-> Replace the bracketed parts with real, current numbers before sending. Do not claim users,
-> downloads or coverage that do not exist. If there is little evidence yet, it is better to wait.
+> The personal and reputation fields above were completed on the submitted form. If you are
+> updating this record later, use real, current numbers; do not claim users, downloads or
+> coverage that do not exist.
 
-### Required agreement
+### Agreement (completed on the submitted form)
 
 - [ ] Agree to the SignPath Foundation Code of Conduct / terms
 - [ ] Confirm the project is your own work and that you own the repository
@@ -66,13 +71,16 @@ seen in late 2026; if a field has changed, choose the closest option.
 - [ ] Confirm the code signing policy and privacy policy links are live (they are in this repo)
 - [ ] Confirm MFA is enabled for GitHub and will be enabled for SignPath
 
-## Pre-submit checklist
+## Submission checklist (kept as a record)
 
-- [ ] Replace `[YOUR LEGAL FIRST NAME]`, `[YOUR LEGAL LAST NAME]` and `[YOUR EMAIL]` above. Use
-      the name you can verify; do not put a nickname in the name fields.
-- [ ] Put a real current reputation line in the “Reputation / usage” block. At the moment the
-      public repo is tiny (1 star, 0 forks, 0 issues at 2027-01-01). SignPath explicitly warns
-      that unknown projects may not be accepted; wait for downloads/feedback if possible.
+The form was submitted on 2027-01-01. Legal name/email, the final reputation wording and the
+agreement ticks were supplied on the form and are not stored here. Keep this checklist for a
+future re-application or follow-up:
+
+- [ ] Use the legal name and email you can verify (entered on the submitted form; not recorded here).
+- [ ] Use a real, current reputation line. At preparation time the public repo was tiny
+      (1 star, 0 forks, 0 public issues at 2027-01-01). SignPath explicitly warns that unknown
+      projects may not be accepted; if asked for more evidence, provide real numbers only.
 - [ ] Confirm the README has a visible **Code signing policy** link and the
       [privacy policy](PRIVACY.md) and [code signing policy](CODE_SIGNING_POLICY.md) pages load.
 - [ ] Turn on 2FA for GitHub. Prepare the SignPath account using the same verified email.

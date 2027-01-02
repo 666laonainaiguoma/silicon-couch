@@ -29,7 +29,7 @@
 
 ## Windows 桌面版（安装向导）
 
-不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.5.0-Setup.exe`，双击进入安装向导：
+不想碰命令行、也不想开网页？从 **[GitHub Releases](https://github.com/666laonainaiguoma/silicon-couch/releases/latest)** 下载 `Silicon-Couch-0.6.0-Setup.exe`，双击进入安装向导：
 
 1. 安装向导语言跟随系统（内置简体中文 / English）；
 2. 选择「仅为我安装」或「为所有用户安装」；
@@ -46,7 +46,7 @@
 
 ## Code signing policy
 
-我们正在准备 [SignPath Foundation](https://signpath.org/) 的免费开源代码签名申请：见 [完整 code signing policy](docs/CODE_SIGNING_POLICY.md)、[申请草稿与接入步骤](docs/SIGNPATH_APPLICATION.md) 和 [隐私政策](docs/PRIVACY.md)。通过审核并完成签名之前，当前的 Windows 安装包仍然是未签名构建。
+我们已向 [SignPath Foundation](https://signpath.org/) 提交免费开源代码签名申请（2027-01-01），目前正在审核中：见 [完整 code signing policy](docs/CODE_SIGNING_POLICY.md)、[申请记录与接入步骤](docs/SIGNPATH_APPLICATION.md) 和 [隐私政策](docs/PRIVACY.md)。通过审核并完成签名之前，当前的 Windows 安装包仍然是未签名构建。
 
 ## 它能做什么
 
@@ -57,8 +57,15 @@
 - **高级协议编辑器。** 最多 12 个开放问题、两种关系框架与两种来访者措辞、四类系统提示词（含目标驱动访谈的决策提示词）——都能在「自定义协议」里改，支持 JSON 导入导出，并随会话存档。量表条目与计分保持固定。
 - **两种关系框架。** 「温暖联盟」有共情与接纳；「中立边界」限时、克制。灵感来自原论文的 warm / neutral 对照。
 - **不只是聊完就算。** 量表逐题施测、确定性计分；诊断师读完整份逐字稿后写出观察报告。报告可导出 Markdown / JSON，也可打印成 PDF。
+- **一键分享卡。** 报告页能把这场访谈排成一张 1080×1350 的图：模型名、GAD-7 角色自评、一句可轮换的逐字原话和仓库二维码；中文会话出中文卡，英文会话出英文卡。可下载 PNG、复制图片，或复制一段现成配文。卡片与二维码都在本机生成。
 - **运行时零依赖、本地优先。** 网页版只要 Node 22+，没有 `npm install` 这一步；Windows 用户可以下载桌面安装包。记录存成你电脑上的 JSON 文件；API Key 不进会话文件，不经过我们的服务器。
 - **不用 API Key 也能玩。** 内置一场离线回放演示（2026-12-20 的 DeepSeek-V4.1-Flash 温暖联盟会话），完整走通访谈 → 量表 → 报告。
+
+### 报告分享卡
+
+![从离线演示会话生成的报告分享卡](docs/screenshots/share-card.png)
+
+在报告页点「生成分享卡」。默认挑一句最重的原话，也可以点「换一句」从最多 12 句逐字候选里轮换；GAD-7 不完整、全不适用或未施测时会如实标记，不会硬套参考带。卡片只在浏览器本地用 Canvas 绘制，二维码由内置的 MIT 二维码库离线生成，不调用在线服务，也不会自动上传或发帖。操作、隐私边界与实现见 [docs/SHARE_CARD.md](docs/SHARE_CARD.md)。
 
 ## 快速开始
 
@@ -78,7 +85,7 @@ node src/server.mjs
 
 ```bash
 npm start                 # 等同于 node src/server.mjs
-npm test                  # Node 内置测试运行器，64 项测试
+npm test                  # Node 内置测试运行器，75 项测试
 node scripts/demo.mjs     # 离线生成 examples/sample-report.md
 ```
 

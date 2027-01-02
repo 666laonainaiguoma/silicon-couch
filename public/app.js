@@ -1,6 +1,8 @@
 /* global document, window, location, history, fetch, FormData, localStorage, sessionStorage */
 
 import { T } from './i18n.js';
+import { buildShareCardModel } from './share-card.mjs';
+import { renderShareCard } from './share-card-render.mjs';
 
 const APP_LOCALE = (document.documentElement.lang || '').toLowerCase().startsWith('en') ? 'en' : 'zh';
 
@@ -38,6 +40,7 @@ const state = {
   protocolDraft: null,
   expertReportDraft: null,
   expertReportDraftSession: null,
+  share: null,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1411,6 +1414,8 @@ async function runAutoLoop(id) {
 }
 
 async function handleRoute() {
+  const openShareDialog = $('#share-dialog');
+  if (openShareDialog?.open) openShareDialog.close();
   const raw = location.hash || '#/';
   const match = raw.match(/^#\/(session|report)\/([a-zA-Z0-9_-]+)$/);
   state.runToken += 1;
@@ -1907,6 +1912,13 @@ function renderReport() {
         </div>
       </div>
     </article>`;
+  const reportActions = $('.report-actions', root);
+  if (reportActions) {
+    reportActions.insertAdjacentHTML(
+      'afterbegin',
+      `<button class="ghost-button share-entry" type="button" data-action="open-share-card">${T('生成分享卡')}</button>`,
+    );
+  }
   document.title = T`${session.title} · 硅基躺椅`;
 }
 
@@ -1971,6 +1983,165 @@ async function copyReport() {
     showToast(T('报告 Markdown 已复制。'));
   } catch (error) {
     showToast(T`复制失败：${error.message}`);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Share card (rendered locally on a canvas; no upload, no QR service)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function shareCardState(session) {
+  if (!state.share || state.share.sessionId !== session?.id) {
+    state.share = { sessionId: session?.id ?? null, index: 0, model: null, token: 0 };
+  }
+  return state.share;
+}
+
+function buildCurrentShareModel() {
+  const session = state.session;
+  if (!session) return null;
+  const share = shareCardState(session);
+  return buildShareCardModel(session, {
+    quoteIndex: share.index,
+    repoUrl: state.meta?.repositoryUrl,
+  });
+}
+
+function updateShareChrome(model, busy = false) {
+  const total = model?.quoteCount ?? 0;
+  const nav = $('#share-quote-nav');
+  if (nav) nav.hidden = total <= 1;
+  const count = $('#share-quote-count');
+  if (count) {
+    const index = model?.quote?.index ?? 0;
+    count.textContent = total ? `${T('原话')} ${index + 1} / ${total}` : T('没有可引用的原话');
+  }
+  const prev = $('#share-prev-quote');
+  const next = $('#share-next-quote');
+  if (prev) prev.disabled = busy || total <= 1;
+  if (next) next.disabled = busy || total <= 1;
+  for (const action of ['download-share-card', 'copy-share-image', 'copy-share-caption']) {
+    const button = $(`#share-dialog [data-action="${action}"]`);
+    if (button) button.disabled = busy || !model;
+  }
+  const stage = $('#share-card-stage');
+  if (stage) stage.setAttribute('aria-busy', busy ? 'true' : 'false');
+  const canvas = $('#share-card-canvas');
+  if (canvas && model) {
+    const pieces = [T('报告分享卡'), model.modelName, `GAD-7 ${model.score.value}/${model.score.max}`, model.score.bandLabel];
+    if (model.quote) pieces.push(model.quote.text);
+    canvas.setAttribute('aria-label', pieces.join(' — '));
+  }
+}
+
+async function refreshShareCard() {
+  const session = state.session;
+  if (!session || !state.share) return;
+  const share = shareCardState(session);
+  const token = (share.token += 1);
+  const model = buildCurrentShareModel();
+  if (!model) return;
+  share.model = model;
+  share.index = model.quote ? model.quote.index : 0;
+  updateShareChrome(model, true);
+  const canvas = $('#share-card-canvas');
+  try {
+    await renderShareCard(canvas, model);
+    if (token !== share.token) return;
+    updateShareChrome(model, false);
+  } catch {
+    if (token !== share.token) return;
+    updateShareChrome(model, false);
+    showToast(T('分享卡生成失败，请重试。'));
+  }
+}
+
+async function openShareCard() {
+  const session = state.session;
+  const dialog = $('#share-dialog');
+  if (!session || !session.report || !dialog) return;
+  const share = shareCardState(session);
+  share.index = 0;
+  share.model = null;
+  if (typeof dialog.showModal === 'function') {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+  await refreshShareCard();
+}
+
+function cycleShareQuote(delta) {
+  const share = state.share;
+  const total = share?.model?.quoteCount ?? 0;
+  if (!share || total <= 1) return;
+  share.index = (share.index + delta + total) % total;
+  void refreshShareCard();
+}
+
+function canvasPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('PNG export failed'));
+    }, 'image/png');
+  });
+}
+
+async function downloadShareCard() {
+  const canvas = $('#share-card-canvas');
+  const model = state.share?.model;
+  if (!canvas || !model) return;
+  try {
+    const blob = await canvasPngBlob(canvas);
+    downloadBlob(blob, model.filename);
+    showToast(T('分享卡已开始下载。'));
+  } catch {
+    showToast(T('分享卡生成失败，请重试。'));
+  }
+}
+
+async function writeClipboardText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const temp = document.createElement('textarea');
+  temp.value = text;
+  temp.style.position = 'fixed';
+  temp.style.opacity = '0';
+  document.body.appendChild(temp);
+  temp.select();
+  const copied = document.execCommand('copy');
+  temp.remove();
+  if (!copied) throw new Error('copy failed');
+}
+
+async function copyShareImage() {
+  const canvas = $('#share-card-canvas');
+  const model = state.share?.model;
+  if (!canvas || !model) return;
+  if (!navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined') {
+    showToast(T('当前浏览器不支持复制图片，请下载 PNG。'));
+    return;
+  }
+  try {
+    const blob = await canvasPngBlob(canvas);
+    await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+    showToast(T('分享卡图片已复制。'));
+  } catch {
+    showToast(T('复制图片失败，请改为下载 PNG。'));
+  }
+}
+
+async function copyShareCaption() {
+  const model = state.share?.model;
+  if (!model) return;
+  try {
+    await writeClipboardText(model.caption);
+    showToast(T('分享配文已复制。'));
+  } catch {
+    showToast(T('复制配文失败。'));
   }
 }
 
@@ -2441,6 +2612,18 @@ function bindEvents() {
       void copyReport();
     } else if (action === 'print-report') {
       window.print();
+    } else if (action === 'open-share-card') {
+      void openShareCard();
+    } else if (action === 'share-prev-quote') {
+      cycleShareQuote(-1);
+    } else if (action === 'share-next-quote') {
+      cycleShareQuote(1);
+    } else if (action === 'download-share-card') {
+      void downloadShareCard();
+    } else if (action === 'copy-share-image') {
+      void copyShareImage();
+    } else if (action === 'copy-share-caption') {
+      void copyShareCaption();
     } else if (action === 'delete-session') {
       void deleteSession(actionEl.dataset.id);
     } else if (action === 'open-customize') {
@@ -2540,6 +2723,10 @@ function bindEvents() {
   const dialog = $('#about-dialog');
   dialog?.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
+  });
+  const shareDialog = $('#share-dialog');
+  shareDialog?.addEventListener('click', (event) => {
+    if (event.target === shareDialog) shareDialog.close();
   });
 
   window.addEventListener('hashchange', () => void handleRoute());

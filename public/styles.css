@@ -3116,6 +3116,8 @@ code {
   }
 
   .site-header {
+    flex-wrap: wrap;
+    row-gap: 10px;
     padding-top: 17px;
     padding-bottom: 12px;
   }
@@ -3129,6 +3131,8 @@ code {
   }
 
   .site-nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 12px;
   }
 
@@ -4505,5 +4509,241 @@ code {
   .goal-fields,
   .goal-bottom {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   v0.6 · Shareable session card
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ghost-button.share-entry {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff8ee;
+  font-weight: 600;
+}
+
+.ghost-button.share-entry:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper-soft);
+}
+
+.share-dialog {
+  width: min(920px, calc(100vw - 24px));
+  max-height: 94vh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.share-dialog::backdrop {
+  background: rgba(20, 21, 17, 0.66);
+  backdrop-filter: blur(4px);
+}
+
+.share-dialog-inner {
+  max-height: 94vh;
+  overflow: auto;
+  padding: 24px 28px 26px;
+  border: 1.5px solid var(--ink);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: 10px 10px 0 var(--accent);
+}
+
+.share-dialog .dialog-head {
+  margin-bottom: 0;
+}
+
+.share-dialog .eyebrow {
+  color: var(--accent-deep);
+}
+
+.share-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 22px;
+  align-items: start;
+  padding-top: 18px;
+}
+
+.share-card-stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--paper-deep);
+}
+
+.share-card-canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(60vh, 540px);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 14px 34px rgba(29, 30, 25, 0.22);
+}
+
+.share-card-stage[aria-busy="true"] .share-card-canvas {
+  opacity: 0.55;
+}
+
+.share-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.share-quote-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.share-quote-nav .share-arrow {
+  padding: 6px 11px;
+}
+
+.share-quote-nav #share-next-quote {
+  padding: 6px 13px;
+}
+
+.share-quote-count {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.share-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+.share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-actions .primary-button {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 18px;
+  font-size: 15px;
+}
+
+.share-actions .ghost-button {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.share-actions button:disabled,
+.share-quote-nav button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.share-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 13px 0 0;
+  border-top: 1px dashed var(--rule);
+  list-style: none;
+}
+
+.share-facts li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+
+.share-facts span {
+  padding-top: 2px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.share-facts strong {
+  font-weight: 500;
+}
+
+@media (max-width: 780px) {
+  .share-dialog-inner {
+    padding: 20px 18px 22px;
+    box-shadow: 6px 6px 0 var(--accent);
+  }
+
+  .share-dialog-head h2 {
+    font-size: 29px;
+  }
+
+  .share-dialog-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .share-card-canvas {
+    max-height: 56vh;
+  }
+
+  .share-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .share-actions .primary-button {
+    flex: 1 1 100%;
+  }
+
+  .share-actions .ghost-button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .share-card-stage {
+    padding: 9px;
+  }
+
+  .share-card-canvas {
+    max-height: 50vh;
+  }
+
+  .share-quote-nav {
+    flex-wrap: wrap;
+  }
+}
+
+@media print {
+  .share-dialog,
+  .ghost-button.share-entry {
+    display: none !important;
   }
 }

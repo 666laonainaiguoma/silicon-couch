@@ -2,10 +2,10 @@
 
 ## Status
 
-Silicon Couch has prepared an application for the [SignPath Foundation](https://signpath.org/)
-open-source code signing programme, but it has **not been submitted or approved yet**.
-Until SignPath accepts the project and signs a release, Windows installers are **unsigned**
-and may show “Unknown publisher” in SmartScreen.
+Silicon Couch submitted an application to the [SignPath Foundation](https://signpath.org/)
+open-source code signing programme on **2027-01-01**. The application is **pending review and
+has not been approved yet**. Until SignPath accepts the project and signs a release, Windows
+installers are **unsigned** and may show “Unknown publisher” in SmartScreen.
 
 Once approved, free code signing will be provided by [SignPath.io](https://about.signpath.io),
 certificate by [SignPath Foundation](https://signpath.org). The certificate would be issued to

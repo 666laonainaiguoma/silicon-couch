@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Last updated: 2027-01-01_
+_Last updated: 2027-01-02_
 
 Silicon Couch is a local-first, non-clinical interview and psychometric demonstration app.
 It has no project-operated backend, no telemetry, no analytics, and no third-party scripts or
@@ -19,6 +19,12 @@ fonts. This policy describes what the app does with data on the computer where i
   app's `127.0.0.1` server, which proxies the chosen provider request.
 - **Custom protocols.** User-authored questions and prompt text are kept in browser
   `localStorage` and snapshotted into the session JSON.
+- **Share cards and captions.** The optional report share card is rendered on demand in the
+  browser with Canvas. It is not uploaded and not written into the session JSON. If you download
+  the PNG or copy the image/caption, that copy goes to your Downloads folder or system clipboard,
+  where it is under your control. The QR code encodes this repository's public URL (or the
+  `COUCH_REPO_URL` configured by the operator) and is generated locally; no online QR service or
+  URL shortener is contacted.
 
 ## Network requests
 
@@ -43,6 +49,13 @@ remove the `data` folder manually for a complete cleanup.
 
 Reports exported as Markdown or JSON and printouts are ordinary files chosen by the operator.
 They are not uploaded by Silicon Couch.
+
+Share cards are ordinary PNG files and captions are plain text. They are only created when the
+operator clicks the share-card button; generating a preview does not publish anything. A card
+contains the model/subject label, the GAD-7 role-play total and band, one verbatim subject quote,
+and the repository URL in a QR code. Quotes can be sensitive or identifying; the operator chooses
+whether to swap/keep a quote and whether to share the image. The app does not post to social
+networks, track scans, or add a session identifier to the QR URL.
 
 ## Human subjects
 

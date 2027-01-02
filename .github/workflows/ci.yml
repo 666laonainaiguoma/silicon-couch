@@ -23,6 +23,9 @@ jobs:
       - name: Syntax-check the browser script and desktop entry
         run: |
           node --check public/app.js
+          node --check public/share-card.mjs
+          node --check public/share-card-render.mjs
+          node --check public/i18n.js
           node --check desktop/main.mjs
       - name: Run tests (no dependencies to install)
         run: npm test

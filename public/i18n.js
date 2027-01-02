@@ -174,7 +174,18 @@ export const EN_STRINGS = {
   "把编辑器内容恢复为内置协议吗？尚未保存的修改会丢失。": "Restore the editor content to the built-in protocol? Unsaved changes will be lost.",
   "已载入内置协议内容；点「保存并启用」生效。": "Built-in protocol content loaded; click “Save and enable” to apply it.",
   "已记住配置：API Key 将保存在这个浏览器里。": "Config remembered: the API key will be stored in this browser.",
-  "已关闭记住：配置只保留在当前标签页。": "Remembering turned off: config stays in this tab only."
+  "已关闭记住：配置只保留在当前标签页。": "Remembering turned off: config stays in this tab only.",
+  "生成分享卡": "Create share card",
+  "原话": "Quote",
+  "没有可引用的原话": "No quotable lines",
+  "报告分享卡": "Report share card",
+  "分享卡生成失败，请重试。": "Could not render the share card. Please try again.",
+  "分享卡已开始下载。": "Share card download started.",
+  "当前浏览器不支持复制图片，请下载 PNG。": "This browser cannot copy images. Please download the PNG instead.",
+  "分享卡图片已复制。": "Share card image copied.",
+  "复制图片失败，请改为下载 PNG。": "Could not copy the image. Please download the PNG instead.",
+  "分享配文已复制。": "Share caption copied.",
+  "复制配文失败。": "Could not copy the caption."
 };
 
 export const EN_TEMPLATES = {

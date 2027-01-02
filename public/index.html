@@ -432,6 +432,45 @@
       <a class="footer-top" href="#/" data-action="back-to-top">回到椅子上 ↑</a>
     </footer>
 
+    <dialog class="share-dialog" id="share-dialog" aria-labelledby="share-title" aria-describedby="share-note">
+      <div class="share-dialog-inner">
+        <header class="dialog-head share-dialog-head">
+          <div>
+            <p class="eyebrow">SHARE THIS SESSION</p>
+            <h2 id="share-title">报告分享卡</h2>
+          </div>
+          <form method="dialog">
+            <button class="dialog-close" type="submit" aria-label="关闭">×</button>
+          </form>
+        </header>
+        <div class="share-dialog-body">
+          <div class="share-card-stage" id="share-card-stage">
+            <canvas class="share-card-canvas" id="share-card-canvas" width="1080" height="1350" role="img" aria-label="报告分享卡预览"></canvas>
+          </div>
+          <div class="share-side">
+            <div class="share-quote-nav" id="share-quote-nav" hidden>
+              <button class="ghost-button share-arrow" type="button" data-action="share-prev-quote" id="share-prev-quote" aria-label="上一句原话" title="上一句原话">←</button>
+              <span class="share-quote-count" id="share-quote-count" role="status" aria-live="polite"></span>
+              <button class="ghost-button share-arrow" type="button" data-action="share-next-quote" id="share-next-quote" aria-label="换一句原话" title="换一句原话">换一句 →</button>
+            </div>
+            <p class="share-note" id="share-note">
+              卡片和二维码都在这台电脑上生成，不会自动发布。原话默认挑了最重的一句，你可以换一句；分享前请确认里面没有你不想公开的内容。
+            </p>
+            <div class="share-actions">
+              <button class="primary-button share-download" type="button" data-action="download-share-card">下载 PNG</button>
+              <button class="ghost-button" type="button" data-action="copy-share-image">复制图片</button>
+              <button class="ghost-button" type="button" data-action="copy-share-caption">复制配文</button>
+            </div>
+            <ul class="share-facts" aria-label="卡片内容说明">
+              <li><span>尺寸</span><strong>1080 × 1350 · PNG · 4:5</strong></li>
+              <li><span>卡片上</span><strong>模型名、GAD-7 角色自评、一句原话、仓库二维码</strong></li>
+              <li><span>隐私</span><strong>不自动上传，不写入会话，不含 API Key</strong></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
     <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
       <div class="dialog-inner">
         <header class="dialog-head">
